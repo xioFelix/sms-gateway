@@ -1,0 +1,19 @@
+# 完整的 Surge 配置里有 MITM 证书口令、代理密码、订阅 token —— 永远不进仓库，只放 surge/snippets/ 里的片段
+*.conf
+!surge/snippets/*.conf
+*.sgmodule.local
+
+# 证书、密钥、本地环境变量
+*.p12
+*.pfx
+*.pem
+*.key
+*.mobileconfig
+.env
+secrets/
+
+# 预览图、调试输出、系统文件
+previews/
+*.log
+.DS_Store
+__pycache__/

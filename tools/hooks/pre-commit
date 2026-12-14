@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# 由 git config core.hooksPath tools/hooks 启用
+exec "$(git rev-parse --show-toplevel)/tools/check-secrets.sh"
