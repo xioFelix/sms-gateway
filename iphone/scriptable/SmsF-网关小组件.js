@@ -1,5 +1,6 @@
-// 设备状态小组件 v3 —— 读取 Surge「短信网关-状态桥」（需要 smsf_gateway.js v2.2），不需要任何密钥
+// 设备状态小组件 v3.1 —— 读取 Surge「短信网关-状态桥」（需要 smsf_gateway.js v2.2+），不需要任何密钥
 // 标题显示设备名；详情页的数据变化用弹簧动画（数字滚动、折线路径形变、圆环/柱状图回弹）
+// v3.1：电量图拖动查看时，提示框始终留在图表内（修复靠边时超出卡片、页面变宽被缩放）
 // 小组件：小 / 中 / 大，以及锁屏（圆形、矩形、单行）
 //   · 24 小时电量曲线（充电段绿色、放电段蓝色，断线处留空）
 //   · 24 根每小时连接成功率柱（绿=全成功，橙=有失败，红=大部分失败，灰蓝=只是 iPhone 这边没连上，灰=没数据）
@@ -546,17 +547,20 @@ function dashboardHTML(d) {
 --ok:${HEX.ok};--warn:${HEX.warn};--bad:${HEX.bad};--phone:${HEX.phone};--batt:${HEX.batt};--lat:${HEX.lat}}
 @media (prefers-color-scheme:dark){:root{--bg:#0E0E12;--card:#1B1B21;--text:#F5F5F7;--sub:#9C9CA4;--faint:#66666E;--line:rgba(160,160,170,.14)}}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+.top>div,.hero>div,.stat,.fail>div{min-width:0}
+html,body{max-width:100%;overflow-x:hidden}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 body{margin:0;padding:calc(env(safe-area-inset-top) + 10px) 16px 40px;background:var(--bg);color:var(--text);
 font:15px/1.45 -apple-system,"SF Pro Rounded",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
 .top{display:flex;align-items:flex-end;justify-content:space-between;gap:10px;margin:4px 2px 12px}
 .top h1{font-size:28px;font-weight:800;letter-spacing:-.4px;margin:0;line-height:1.15;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .top .sub{font-size:12px;color:var(--sub);margin-top:3px;display:flex;flex-wrap:wrap;gap:4px 10px}
-.card{background:var(--card);border-radius:20px;padding:16px;margin:0 0 14px;opacity:0;transform:translateY(16px) scale(.98)}
+.card{position:relative;overflow:hidden;background:var(--card);border-radius:20px;padding:16px;margin:0 0 14px;opacity:0;transform:translateY(16px) scale(.98)}
 .card.in{opacity:1;transform:none}
 h2{font-size:13px;font-weight:600;color:var(--sub);margin:0 0 10px;letter-spacing:.2px}
 .hero{display:flex;align-items:center;gap:16px}
 .ring{position:relative;width:116px;height:116px;flex:none}
-.ring svg{transform:rotate(-90deg)}
+.ring>svg{transform:rotate(-90deg)}
 .ring .val{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
 .ring .num{font-size:32px;font-weight:800;letter-spacing:-.6px;line-height:1.05;font-variant-numeric:tabular-nums}
 .ring .unit{font-size:11px;max-width:70px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:color .4s}
@@ -570,6 +574,7 @@ h2{font-size:13px;font-weight:600;color:var(--sub);margin:0 0 10px;letter-spacin
 .collapse.open{grid-template-rows:1fr}.collapse>div{overflow:hidden}
 .note,.reason{display:flex;gap:8px;align-items:flex-start;font-size:13px;line-height:1.45;margin-top:12px}
 .reason{font-size:14px;font-weight:600;padding:10px 12px;border-radius:12px}
+.note span,.reason span{overflow-wrap:anywhere}
 .note .ic,.reason .ic{margin-top:2px}
 .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:14px}
 .stat{background:var(--line);border-radius:12px;padding:8px 10px;min-width:0}
@@ -582,8 +587,10 @@ h2{font-size:13px;font-weight:600;color:var(--sub);margin:0 0 10px;letter-spacin
 .btn.primary{background:var(--batt);color:#fff}
 .btn.busy .ic{animation:spin .9s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
 .chart{position:relative;touch-action:none}
-.chart svg{display:block;width:100%;overflow:visible}
-.tip{position:absolute;top:-8px;transform:translateX(-50%);background:var(--text);color:var(--card);font-size:12px;font-weight:600;padding:3px 8px;border-radius:8px;white-space:nowrap;pointer-events:none;opacity:0;transition:opacity .15s;display:flex;gap:4px;align-items:center}
+.chart>svg{display:block;width:100%;overflow:visible}
+.tip{position:absolute;left:0;top:0;visibility:hidden;background:var(--text);color:var(--card);font-size:12px;font-weight:600;padding:3px 8px;border-radius:8px;white-space:nowrap;pointer-events:none;opacity:0;transition:opacity .15s,visibility 0s .15s;display:block;width:max-content;max-width:100%;z-index:2}
+.tip .lab{margin-left:4px;vertical-align:-2px}
+.tip.on{visibility:visible;opacity:1;transition:opacity .15s}
 .axis{display:flex;justify-content:space-between;font-size:11px;color:var(--faint);margin-top:6px}
 .legend{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:11px;color:var(--sub);margin-top:8px}
 .legend i{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:4px;vertical-align:-1px}
@@ -592,14 +599,14 @@ h2{font-size:13px;font-weight:600;color:var(--sub);margin:0 0 10px;letter-spacin
 .fail{display:flex;gap:10px;padding:9px 0;border-top:1px solid var(--line)}
 .fail:first-child{border-top:0}
 .fail time{font-weight:700;font-size:13px;min-width:58px}
-.fail p{margin:0;font-size:13px}.fail small{color:var(--sub);font-size:11px}
+.fail p{margin:0;font-size:13px;overflow-wrap:anywhere}.fail>div{min-width:0;flex:1}.fail small{color:var(--sub);font-size:11px}
 .empty{font-size:13px;display:flex;align-items:center;gap:6px}
-.toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 18px);transform:translate(-50%,40px);opacity:0;background:var(--text);color:var(--card);font-size:13px;font-weight:600;padding:8px 14px;border-radius:99px;pointer-events:none}
+.toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 18px);transform:translate(-50%,40px);opacity:0;background:var(--text);color:var(--card);font-size:13px;font-weight:600;padding:8px 14px;border-radius:99px;pointer-events:none;max-width:calc(100vw - 40px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 `;
   const globals = "const HEX=" + JSON.stringify(HEX) + ";const D0=" + JSON.stringify(d) +
     ";const SEND_URL=" + JSON.stringify(`scriptable:///run/${encodeURIComponent(SEND_SCRIPT)}`) +
     ";const STALE_MIN=" + STALE_MIN + ";const NAME_OVERRIDE=" + JSON.stringify(DEVICE_NAME) + ";";
-  return '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover"><style>' +
+  return '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><style>' +
     css + '</style></head><body><div id="app"></div><div class="toast" id="toast"></div><script>' + globals +
     "(" + dashMain.toString() + ")();</script></body></html>";
 }
@@ -882,25 +889,34 @@ function dashMain() {
   // ---------- 触摸查看电量 ----------
   const box = $("#bchart"), svg = $("#bsvg"), tip = $("#tip");
   const move = e => {
-    const pts = ((D && D.battery) || []).slice().sort((a, b) => a[0] - b[0]);
+    const t0 = Date.now() - 864e5;
+    const pts = ((D && D.battery) || []).filter(p => p[0] >= t0 - 18e5).sort((a, b) => a[0] - b[0]);
     if (pts.length < 2) return;
-    const r = svg.getBoundingClientRect();
-    const x = Math.max(0, Math.min(1, ((e.touches ? e.touches[0].clientX : e.clientX) - r.left) / r.width));
-    const t = Date.now() - 864e5 + x * 864e5;
+    const r = svg.getBoundingClientRect(), br = box.getBoundingClientRect();
+    const cx = e.touches ? e.touches[0].clientX : e.clientX;
+    const x = Math.max(0, Math.min(1, (cx - r.left) / r.width));
+    const t = t0 + x * 864e5;
     let best = pts[0];
     for (const p of pts) if (Math.abs(p[0] - t) < Math.abs(best[0] - t)) best = p;
-    const bx = ((best[0] - (Date.now() - 864e5)) / 864e5) * (W - 8), by = Y(best[1]);
+    const bx = Math.max(0, Math.min(W - 8, ((best[0] - t0) / 864e5) * (W - 8))), by = Y(best[1]);
     $("#cursor").setAttribute("x1", bx); $("#cursor").setAttribute("x2", bx); $("#cursor").setAttribute("opacity", 0.5);
     $("#cdot").setAttribute("cx", bx); $("#cdot").setAttribute("cy", by); $("#cdot").setAttribute("opacity", 1);
-    tip.style.left = (bx / W) * 100 + "%";
     tip.innerHTML = hhmm(best[0]) + " · " + Math.round(best[1]) + "%" + (best[2] ? ` <span class="lab" style="color:${HEX.ok}">${I("bolt")}充电</span>` : "");
-    tip.style.opacity = 1;
+    // 提示框跟着点走，但永远夹在图表范围内：靠右时整体往左让，靠上时放到点的下方
+    const px = (bx / W) * r.width + (r.left - br.left), py = (by / H) * r.height + (r.top - br.top);
+    const tw = tip.offsetWidth, th = tip.offsetHeight, gap = 10;
+    const left = Math.max(0, Math.min(br.width - tw, px - tw / 2));
+    let top = py - th - gap;
+    if (top < 0) top = Math.min(br.height - th, py + gap);
+    tip.style.transform = `translate(${Math.round(left)}px, ${Math.round(top)}px)`;
+    tip.classList.add("on");
     if (e.cancelable) e.preventDefault();
   };
-  const end = () => { tip.style.opacity = 0; $("#cursor").setAttribute("opacity", 0); $("#cdot").setAttribute("opacity", 0); };
+  const end = () => { tip.classList.remove("on"); $("#cursor").setAttribute("opacity", 0); $("#cdot").setAttribute("opacity", 0); };
   box.addEventListener("touchstart", move, { passive: false });
   box.addEventListener("touchmove", move, { passive: false });
   box.addEventListener("touchend", end);
+  box.addEventListener("touchcancel", end);
   box.addEventListener("mousemove", move);
   box.addEventListener("mouseleave", end);
 
