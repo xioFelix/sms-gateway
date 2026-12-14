@@ -16,7 +16,12 @@ PATTERNS=(
   '-----BEGIN [A-Z ]*PRIVATE KEY-----'       # private key
   '(password|passphrase|ca-passphrase)[[:space:]]*=[[:space:]]*[^[:space:],]{4,}'  # Surge MITM passphrase etc.
   '(^|[^0-9])1[3-9][0-9]{9}([^0-9]|$)'        # mainland China mobile number (digit boundaries so ms timestamps do not match)
+  '(^|[^0-9.])100\.(6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])\.[0-9]{1,3}\.[0-9]{1,3}'  # Tailscale / CGNAT address (100.64.0.0/10)  secret-scan:ignore
 )
+
+# Your own strings that must never be committed (your domain, real IPs, account names): one per line in
+# .git/secret-patterns. That file lives inside .git, so it is never committed or pushed.
+LOCAL_PATTERNS="$(git rev-parse --git-dir)/secret-patterns"
 BLOCK_FILES='\.(p12|pfx|key|pem|mobileconfig)$|(^|/)\.env$'
 
 if [ "${1:-}" = "--all" ]; then files=$($GIT ls-files); else files=$($GIT diff --cached --name-only --diff-filter=ACM); fi
@@ -27,6 +32,13 @@ while IFS= read -r f; do
   [ -f "$f" ] || continue
   if echo "$f" | grep -Eq "$BLOCK_FILES"; then echo "✗ file type not allowed in the repo: $f"; bad=1; continue; fi
   if [ "${1:-}" = "--all" ]; then content=$(tr -d '\000' < "$f"); else content=$($GIT show ":$f" 2>/dev/null | tr -d '\000'); fi
+  if [ -f "$LOCAL_PATTERNS" ]; then
+    while IFS= read -r lp; do
+      case "$lp" in ''|'#'*) continue ;; esac
+      hits=$(printf '%s\n' "$content" | grep -niF -- "$lp" | grep -v 'secret-scan:ignore' | head -3)
+      if [ -n "$hits" ]; then echo "✗ $f contains a string from .git/secret-patterns:"; printf '%s\n' "$hits" | cut -c1-160 | sed 's/^/    /'; bad=1; fi
+    done < "$LOCAL_PATTERNS"
+  fi
   for p in "${PATTERNS[@]}"; do
     hits=$(printf '%s\n' "$content" | grep -nE -- "$p" | grep -v 'secret-scan:ignore' | grep -vE 'YOUR_[A-Z0-9_]+_KEY' | head -3)
     if [ -n "$hits" ]; then
