@@ -4,7 +4,8 @@
 Renders every fixture variant in headless Chromium and fails (exit 1) on:
   * widgets: text truncated, text outside the widget frame, vertical overflow
   * dashboard: page wider than the screen, ring label touching the ring,
-    chart tooltip leaving the card or its own box while scrubbing, JS errors,
+    chart / bar tooltips leaving the card or their own box while scrubbing,
+    battery fill not split by charging state, JS errors,
     overflow with very long device names / reasons / toasts
 
 Usage:  node tests/ui/build-pages.js && python3 tests/ui/run_ui.py [--shots]
@@ -58,6 +59,50 @@ SCRUB = """async () => {
   return [...new Set(bad)].slice(0, 3);
 }"""
 
+# Drag across both bar charts; each tooltip must stay on screen, not cover the selected bar, and contain its text
+BARSCRUB = """async () => {
+  const bad = [];
+  for (const [bars, tipSel] of [['#ubars', '#utip'], ['#lbars', '#ltip']]) {
+    const box = document.querySelector(bars), tip = document.querySelector(tipSel);
+    if (!box || !tip) { bad.push('missing ' + bars); continue; }
+    box.scrollIntoView({ block: 'center' });
+    const r = box.getBoundingClientRect();
+    const xs = []; for (let i = 0; i < 24; i++) xs.push(r.left + r.width * (i + 0.5) / 24); xs.push(r.left - 60, r.right + 60);
+    let shown = 0;
+    for (const x of xs) {
+      box.dispatchEvent(new MouseEvent('mousemove', { clientX: x, clientY: r.top + r.height / 2, bubbles: true }));
+      if (!tip.classList.contains('on')) continue;
+      shown++;
+      const t = tip.getBoundingClientRect();
+      if (t.left < 0 || t.right > innerWidth || t.top < 0 || t.bottom > innerHeight) bad.push(bars + ' tooltip leaves the screen: ' + tip.textContent.slice(0, 30));
+      const sel = box.querySelector('.bar.sel');
+      if (sel) { const q = sel.getBoundingClientRect(); if (!(t.bottom <= q.top || t.top >= q.bottom || t.right <= q.left || t.left >= q.right)) bad.push(bars + ' tooltip covers the selected bar'); }
+      if (tip.scrollWidth > tip.clientWidth + 1 || [...tip.querySelectorAll('*')].some(c => { const q = c.getBoundingClientRect(); return q.right > t.right + 0.5 || q.left < t.left - 0.5; }))
+        bad.push(bars + ' tooltip content spills: ' + tip.textContent.slice(0, 30));
+      if (document.documentElement.scrollWidth > innerWidth) bad.push(bars + ' page grows while scrubbing');
+      if (box.querySelectorAll('.bar.sel').length !== 1) bad.push(bars + ' selected bar not highlighted');
+    }
+    box.dispatchEvent(new MouseEvent('mouseleave'));
+    if (tip.classList.contains('on')) bad.push(bars + ' tooltip stays after leaving');
+    if ((D0.hours || []).length && !shown) bad.push(bars + ' tooltip never shown');
+  }
+  return [...new Set(bad)].slice(0, 4);
+}"""
+
+# Battery chart: charging and discharging parts are filled with their own colours
+FILLS = """() => {
+  const d = id => (document.getElementById(id) || {}).getAttribute ? document.getElementById(id).getAttribute('d') || '' : '';
+  const has = id => /M[\d.]+ [\d.]+L/.test(d(id));
+  const hasData = (D0.battery || []).length > 2;
+  const charging = (D0.battery || []).some(p => p[2]), discharging = (D0.battery || []).some(p => !p[2]);
+  const bad = [];
+  if (hasData && charging && !has('bareaC')) bad.push('no charging fill');
+  if (hasData && discharging && !has('bareaD')) bad.push('no discharging fill');
+  const fc = getComputedStyle(document.getElementById('bareaC')).fill, fd = getComputedStyle(document.getElementById('bareaD')).fill;
+  if (fc === fd) bad.push('charging and discharging fills use the same paint');
+  return bad;
+}"""
+
 # Worst-case strings pushed through the live update path
 STRESS = """() => {
   const d = JSON.parse(JSON.stringify(D0));
@@ -99,13 +144,13 @@ async def main():
                 errs = []; pg.on("pageerror", lambda e: errs.append(str(e)))
                 for v in VARIANTS:
                     await pg.goto((OUT / f"dash_{v}.html").as_uri()); await pg.wait_for_timeout(120)
-                    found = await pg.evaluate(LAYOUT) + await pg.evaluate(SCRUB)
+                    found = await pg.evaluate(LAYOUT) + await pg.evaluate(SCRUB) + await pg.evaluate(BARSCRUB) + await pg.evaluate(FILLS)
                     if SHOTS and w == 375: await pg.screenshot(path=str(OUT / f"dash_{v}_{scheme}.png"), full_page=True)
                     issues += [f"dashboard/{w}/{scheme}/{v}: {x}" for x in found + [f"JS {e}" for e in errs]]
                     errs.clear()
                 await pg.goto((OUT / "dash_charging.html").as_uri()); await pg.wait_for_timeout(120)
                 found = await pg.evaluate(STRESS); await pg.wait_for_timeout(300)
-                found += await pg.evaluate(LAYOUT) + await pg.evaluate(SCRUB)
+                found += await pg.evaluate(LAYOUT) + await pg.evaluate(SCRUB) + await pg.evaluate(BARSCRUB)
                 issues += [f"dashboard-stress/{w}/{scheme}: {x}" for x in found + [f"JS {e}" for e in errs]]
                 await ctx.close()
         await browser.close()

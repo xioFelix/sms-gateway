@@ -1,5 +1,7 @@
-// 设备状态小组件 v3.1 —— 读取 Surge「短信网关-状态桥」（需要 smsf_gateway.js v2.2+），不需要任何密钥
+// 设备状态小组件 v3.2 —— 读取 Surge「短信网关-状态桥」（需要 smsf_gateway.js v2.4+），不需要任何密钥
 // 标题显示设备名；详情页的数据变化用弹簧动画（数字滚动、折线路径形变、圆环/柱状图回弹）
+// v3.2：电量曲线下方的填充按充电 / 放电分色；延迟和成功率也能拖动查看（每小时的检查次数、失败原因）；
+//       「立即检查」检查中不会重复触发，可用率按 10 分钟时段统计（见 smsf_gateway.js v2.4）
 // v3.1：电量图拖动查看时，提示框始终留在图表内（修复靠边时超出卡片、页面变宽被缩放）
 // 小组件：小 / 中 / 大，以及锁屏（圆形、矩形、单行）
 //   · 24 小时电量曲线（充电段绿色、放电段蓝色，断线处留空）
@@ -18,6 +20,8 @@ const STALE_MIN = 30;
 const HEX = {
   ok: "#30D158", warn: "#FF9F0A", bad: "#FF453A", phone: "#64D2FF",
   batt: "#0A84FF", charge: "#30D158", none: "#8E8E93", lat: "#5E5CE6",
+  // 电量曲线专用的柔和配色：放电偏蓝、充电偏青绿，色相接近，区分清楚但不刺眼
+  dis: "#4F7DF3", chg: "#2FAF92",
 };
 const C = {
   bg: Color.dynamic(new Color("#F5F6FA"), new Color("#141418")),
@@ -146,7 +150,7 @@ function batteryChart(points, w, h) {
       const a = seg[j], b = seg[j + 1];
       const f = Math.min(1, Math.max(0, (t - a[0]) / (b[0] - a[0] || 1)));
       const y = Y(a[1] + (b[1] - a[1]) * f);
-      const hex = a[2] ? HEX.charge : HEX.batt;
+      const hex = a[2] ? HEX.chg : HEX.dis;
       // 每列从曲线到底部分 N 段，透明度逐段递减；段边界取整，避免重叠出现条纹
       const ys = [];
       for (let k = 0; k <= N; k++) ys.push(Math.round((y + ((h - y) * k) / N) * 3) / 3);
@@ -165,13 +169,13 @@ function batteryChart(points, w, h) {
       p.move(new Point(X(seg[i - 1][0]), Y(seg[i - 1][1])));
       p.addLine(new Point(X(seg[i][0]), Y(seg[i][1])));
       ctx.addPath(p);
-      ctx.setStrokeColor(new Color(seg[i - 1][2] ? HEX.charge : HEX.batt));
+      ctx.setStrokeColor(new Color(seg[i - 1][2] ? HEX.chg : HEX.dis));
       ctx.strokePath();
     }
   }
   // 最新一点：光晕 + 圆点
   const last = pts[pts.length - 1];
-  const lx = X(last[0]), ly = Y(last[1]), lc = last[2] ? HEX.charge : HEX.batt;
+  const lx = X(last[0]), ly = Y(last[1]), lc = last[2] ? HEX.chg : HEX.dis;
   ctx.setFillColor(rgba(lc, 0.22)); ctx.fillEllipse(new Rect(lx - 7, ly - 7, 14, 14));
   ctx.setFillColor(new Color("#FFFFFF")); ctx.fillEllipse(new Rect(lx - 3.6, ly - 3.6, 7.2, 7.2));
   ctx.setFillColor(new Color(lc)); ctx.fillEllipse(new Rect(lx - 2.4, ly - 2.4, 4.8, 4.8));
@@ -594,8 +598,14 @@ h2{font-size:13px;font-weight:600;color:var(--sub);margin:0 0 10px;letter-spacin
 .axis{display:flex;justify-content:space-between;font-size:11px;color:var(--faint);margin-top:6px}
 .legend{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:11px;color:var(--sub);margin-top:8px}
 .legend i{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:4px;vertical-align:-1px}
-.bars{display:flex;gap:3px;height:46px;align-items:flex-end}
-.bar{flex:1;height:100%;border-radius:4px;transform-origin:bottom;transform:scaleY(0);transition:background-color .45s}
+.bars{display:flex;gap:3px;height:46px;align-items:flex-end;touch-action:pan-y;cursor:crosshair}
+.bars.scrub .bar:not(.sel){filter:opacity(.38) saturate(.6)}
+.bar.sel{filter:brightness(1.08)}
+.bar{flex:1;height:100%;border-radius:4px;transform-origin:bottom;transform:scaleY(0);transition:background-color .45s,filter .15s}
+.btip{position:fixed;left:0;top:0;z-index:20;visibility:hidden;opacity:0;width:max-content;max-width:min(280px,calc(100vw - 24px));background:var(--text);color:var(--card);font-size:12px;line-height:1.45;padding:7px 10px;border-radius:10px;pointer-events:none;box-shadow:0 6px 20px rgba(0,0,0,.18);transition:opacity .15s,visibility 0s .15s}
+.btip.on{visibility:visible;opacity:1;transition:opacity .15s}
+.btip .t{font-weight:700;white-space:nowrap}.btip .l{white-space:nowrap}.btip .s{font-size:11px;opacity:.7;white-space:nowrap}.btip .w{margin-top:3px;overflow-wrap:anywhere;opacity:.92}
+.btip .k{display:inline-block;width:7px;height:7px;border-radius:2px;margin-right:5px;vertical-align:1px}
 .fail{display:flex;gap:10px;padding:9px 0;border-top:1px solid var(--line)}
 .fail:first-child{border-top:0}
 .fail time{font-weight:700;font-size:13px;min-width:58px}
@@ -743,29 +753,40 @@ function dashMain() {
     }
     return { vals, chg };
   }
+  // 按充放电状态切成若干段，每段画自己的线和下方填充；相邻两段共用交界点，填充没有缝
   function paths(vals, chg) {
-    let line = "", area = "", charge = "", last = null, segStart = null, prev = null;
+    const out = { areaD: "", areaC: "", lineD: "", lineC: "", last: null };
+    let run = [], state = null;
+    const flush = () => {
+      if (run.length > 1) {
+        const k = state ? "C" : "D", pts = run.map(p => p[0] + " " + p[1]).join("L");
+        out["line" + k] += "M" + pts;
+        out["area" + k] += `M${run[0][0]} ${H}L${pts}L${run[run.length - 1][0]} ${H}Z`;
+      }
+      run = [];
+    };
     for (let i = 0; i < N; i++) {
       const v = vals[i];
-      if (v == null) { if (prev != null) area += `L${X(i - 1).toFixed(1)} ${H} Z`; prev = null; continue; }
-      const x = X(i).toFixed(1), y = Y(v).toFixed(1);
-      if (prev == null) { line += `M${x} ${y}`; area += `M${x} ${H}L${x} ${y}`; segStart = i; }
-      else { line += `L${x} ${y}`; area += `L${x} ${y}`; }
-      if (chg[i] && prev != null && chg[i - 1]) charge += `M${X(i - 1).toFixed(1)} ${Y(vals[i - 1]).toFixed(1)}L${x} ${y}`;
-      prev = v; last = i;
+      if (v == null) { flush(); state = null; continue; }
+      const pt = [X(i).toFixed(1), Y(v).toFixed(1)];
+      if (!run.length) { run = [pt]; state = !!chg[i]; }
+      else {
+        const seg = !!chg[i - 1];            // (i-1 → i) 这一小段的状态取起点的状态
+        if (seg !== state) { const joint = run[run.length - 1]; flush(); run = [joint]; state = seg; }
+        run.push(pt);
+      }
+      out.last = i;
     }
-    if (prev != null) area += `L${X(N - 1 > last ? last : N - 1).toFixed(1)} ${H} Z`;
-    return { line, area, charge, last };
+    flush();
+    return out;
   }
   let curve = null;           // 当前显示的曲线数值
   function drawCurve(vals, chg) {
     const p = paths(vals, chg);
-    $("#bline").setAttribute("d", p.line || "M0 0");
-    $("#barea").setAttribute("d", p.area || "M0 0");
-    $("#bchg").setAttribute("d", p.charge || "M0 0");
+    for (const id of ["areaD", "areaC", "lineD", "lineC"]) $("#b" + id).setAttribute("d", p[id] || "M0 0");
     const dot = $("#bdot"), halo = $("#bhalo");
     if (p.last != null) {
-      const x = X(p.last), y = Y(vals[p.last]), c = chg[p.last] ? HEX.ok : HEX.batt;
+      const x = X(p.last), y = Y(vals[p.last]), c = chg[p.last] ? HEX.chg : HEX.dis;
       [dot, halo].forEach(e => { e.setAttribute("cx", x); e.setAttribute("cy", y); e.style.opacity = 1; });
       dot.setAttribute("stroke", c); halo.setAttribute("fill", c);
     } else [dot, halo].forEach(e => (e.style.opacity = 0));
@@ -784,22 +805,24 @@ function dashMain() {
   <div class="collapse" id="reasonc"><div><div class="reason" id="reason"></div></div></div>
   <div class="stats"><div class="stat"><b><span id="sAvail">—</span><small>%</small></b><span>24h 可用率</span></div>
   <div class="stat"><b><span id="sLat">—</span><small>ms</small></b><span>延迟中位数</span></div>
-  <div class="stat"><b id="sFail">0</b><span>网关侧失败</span></div></div>
+  <div class="stat"><b id="sFail">0</b><span>失败时段</span></div></div>
   <div class="btns"><a class="btn" id="refresh">${I("refresh")}<span>立即检查</span></a><a class="btn primary" href="${SEND_URL}">${I("send")}发短信</a></div></div>
 <div class="card"><h2>电量 · 24 小时（手指拖动查看）</h2><div class="chart" id="bchart"><div class="tip" id="tip"></div>
-  <svg viewBox="0 0 ${W} ${H}" id="bsvg"><defs><linearGradient id="ga" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${HEX.batt}" stop-opacity=".32"/><stop offset="1" stop-color="${HEX.batt}" stop-opacity="0"/></linearGradient></defs>
+  <svg viewBox="0 0 ${W} ${H}" id="bsvg"><defs>${[["gD", HEX.dis], ["gC", HEX.chg]].map(([id, c]) => `<linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${c}" stop-opacity=".30"/><stop offset=".65" stop-color="${c}" stop-opacity=".08"/><stop offset="1" stop-color="${c}" stop-opacity="0"/></linearGradient>`).join("")}</defs>
   ${[20, 50, 80].map(v => `<line x1="0" x2="${W}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)" stroke-dasharray="3 4"/><text x="2" y="${Y(v) - 3}" font-size="9" fill="var(--faint)">${v}%</text>`).join("")}
-  <path id="barea" fill="url(#ga)"/><path id="bline" fill="none" stroke="${HEX.batt}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
-  <path id="bchg" fill="none" stroke="${HEX.ok}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <path id="bareaD" fill="url(#gD)"/><path id="bareaC" fill="url(#gC)"/>
+  <path id="blineD" fill="none" stroke="${HEX.dis}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+  <path id="blineC" fill="none" stroke="${HEX.chg}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
   <circle id="bhalo" r="9" opacity=".22"><animate attributeName="r" values="6;11;6" dur="2s" repeatCount="indefinite"/></circle>
   <circle id="bdot" r="4" fill="#fff" stroke-width="2.5"/>
   <line id="cursor" y1="0" y2="${H}" stroke="var(--sub)" stroke-width="1" opacity="0"/><circle id="cdot" r="4" fill="var(--text)" opacity="0"/></svg></div>
   <div class="axis"><span>24 小时前</span><span>12 小时前</span><span>现在</span></div>
-  <div class="legend"><span><i style="background:${HEX.batt}"></i>用电池</span><span><i style="background:${HEX.ok}"></i>充电</span><span>中间空白 = 当时连不上</span></div></div>
-<div class="card"><h2>连接成功率 · 每小时</h2><div class="bars" id="ubars">${'<div class="bar"></div>'.repeat(24)}</div><div class="axis"><span>24 小时前</span><span>现在</span></div>
+  <div class="legend"><span><i style="background:${HEX.dis}"></i>用电池</span><span><i style="background:${HEX.chg}"></i>充电</span><span>中间空白 = 当时连不上</span></div></div>
+<div class="card"><h2>连接成功率 · 每小时（拖动查看原因）</h2><div class="bars" id="ubars">${'<div class="bar"></div>'.repeat(24)}</div><div class="axis"><span>24 小时前</span><span>现在</span></div>
   <div class="legend"><span><i style="background:${HEX.ok}"></i>全部成功</span><span><i style="background:${HEX.warn}"></i>有失败</span><span><i style="background:${HEX.bad}"></i>大部分失败</span><span><i style="background:${HEX.phone}"></i>iPhone 侧未连通</span><span><i style="background:rgba(142,142,147,.35)"></i>没数据</span></div></div>
-<div class="card"><h2>响应延迟 · 每小时中位数</h2><div class="bars" id="lbars" style="height:56px">${'<div class="bar"></div>'.repeat(24)}</div><div class="axis"><span>24 小时前</span><span id="lmax"></span><span>现在</span></div></div>
-<div class="card"><h2>最近失败</h2><div id="fails"></div></div>`;
+<div class="card"><h2>响应延迟 · 每小时中位数（拖动查看）</h2><div class="bars" id="lbars" style="height:56px">${'<div class="bar"></div>'.repeat(24)}</div><div class="axis"><span>24 小时前</span><span id="lmax"></span><span>现在</span></div></div>
+<div class="card"><h2>最近失败</h2><div id="fails"></div></div>
+<div class="btip" id="utip"></div><div class="btip" id="ltip"></div>`;
 
   // 卡片依次弹入
   const cardSpring = cssSpring("smooth");
@@ -920,6 +943,57 @@ function dashMain() {
   box.addEventListener("mousemove", move);
   box.addEventListener("mouseleave", end);
 
+  // ---------- 柱状图拖动查看 ----------
+  const hourRange = t => hhmm(t) + "–" + hhmm(t + 36e5);
+  function barScrub(boxSel, tipSel, html) {
+    const box = $(boxSel), tip = $(tipSel), bars = [...box.querySelectorAll(".bar")];
+    let sel = -1;
+    const move = e => {
+      const hs = ((D && D.hours) || []).slice(-24);
+      const r = box.getBoundingClientRect(), cx = e.touches ? e.touches[0].clientX : e.clientX;
+      const i = Math.max(0, Math.min(bars.length - 1, Math.floor(((cx - r.left) / r.width) * bars.length)));
+      if (!hs[i]) return;
+      if (i !== sel) { bars.forEach((b, k) => b.classList.toggle("sel", k === i)); sel = i; tip.innerHTML = html(hs[i]); }
+      box.classList.add("scrub");
+      // 提示框浮在页面上方（像 iOS 图表那样可以盖住标题），以选中的柱子为中心，始终留在屏幕内；
+      // 柱子上方放不下就放到下方，永远不挡住手指下的柱子
+      const br = bars[i].getBoundingClientRect(), pad = 10;
+      const tw = tip.offsetWidth, th = tip.offsetHeight;
+      const left = Math.max(pad, Math.min(innerWidth - tw - pad, br.left + br.width / 2 - tw / 2));
+      let top = r.top - th - 10;
+      if (top < pad) top = Math.min(innerHeight - th - pad, r.bottom + 10);
+      tip.style.transform = `translate(${Math.round(left)}px, ${Math.round(top)}px)`;
+      tip.classList.add("on");
+    };
+    const end = () => { tip.classList.remove("on"); box.classList.remove("scrub"); bars.forEach(b => b.classList.remove("sel")); sel = -1; };
+    box.addEventListener("touchstart", move, { passive: true });
+    box.addEventListener("touchmove", move, { passive: true });
+    box.addEventListener("touchend", end);
+    box.addEventListener("touchcancel", end);
+    box.addEventListener("mousemove", move);
+    box.addEventListener("mouseleave", end);
+  }
+  const esc = t => String(t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  barScrub("#ubars", "#utip", h => {
+    const head = `<div class="t"><span class="k" style="background:${hourColor(h)}"></span>${hourRange(h.t)}</div>`;
+    if (!h.n) return head + `<div class="l">这一小时没有检查记录</div>`;
+    const main = [];
+    if (h.ok + h.fail) main.push(`成功 ${h.ok} · 失败 ${h.fail}`);
+    if (h.iphone) main.push(`iPhone 侧 ${h.iphone}`);
+    const sub = ["按 10 分钟计"];
+    if (h.checks) sub.push(`共检查 ${h.checks} 次`);
+    if (h.retry) sub.push(`重试成功 ${h.retry}`);
+    let out = head + `<div class="l">${main.join(" · ")}</div><div class="s">${sub.join(" · ")}</div>`;
+    if (h.why) out += `<div class="w">原因：${esc(h.why)}</div>`;
+    else if (!h.ok && !h.fail && h.iphone) out += `<div class="w">iPhone 没连上网络，不算网关失败</div>`;
+    return out;
+  });
+  barScrub("#lbars", "#ltip", h => {
+    const head = `<div class="t">${hourRange(h.t)}</div>`;
+    if (!h.ms) return head + `<div class="l">这一小时没有成功的检查</div>`;
+    return head + `<div class="l">中位 ${h.ms} ms${h.checks ? ` · 检查 ${h.checks} 次` : ""}</div>`;
+  });
+
   // ---------- 刷新 ----------
   function toast(text) {
     const t = $("#toast"); t.textContent = text;
@@ -928,17 +1002,18 @@ function dashMain() {
       { duration: 1800, easing: "ease-out" });
   }
   $("#refresh").onclick = () => {
-    const b = $("#refresh"); b.classList.add("busy"); b.querySelector("span").textContent = "检查中…";
+    const b = $("#refresh");
+    if (b.classList.contains("busy")) return;           // 检查中再点不重复发起
+    b.classList.add("busy"); b.querySelector("span").textContent = "检查中…";
     location.href = "smsf://refresh";
   };
   // Scriptable 拿到新数据后调用这里
+  const resetBtn = () => { const b = $("#refresh"); b.classList.remove("busy"); b.querySelector("span").textContent = "立即检查"; };
   window.applyData = (nd, manual) => {
+    if (!nd) { if (manual) { resetBtn(); toast("读取失败，稍后再试"); } return; }
     const changed = JSON.stringify(nd.gateway) !== JSON.stringify(D && D.gateway);
     update(nd, false);
-    if (manual) {
-      const b = $("#refresh"); b.classList.remove("busy"); b.querySelector("span").textContent = "立即检查";
-      toast(changed ? "已更新" : "没有变化");
-    }
+    if (manual) { resetBtn(); toast(nd.throttled ? "刚刚检查过，显示的是最新结果" : changed ? "已更新" : "没有变化"); }
   };
   // 打开期间每分钟自动取一次（不强制检查，Surge 数据超过 5 分钟才会现场检查）
   setInterval(() => { location.href = "smsf://poll"; }, 60000);
@@ -952,7 +1027,8 @@ async function showDashboard(d) {
     const url = req.url || "";
     if (url.startsWith("smsf://refresh") || url.startsWith("smsf://poll")) {
       const manual = url.startsWith("smsf://refresh");
-      load(manual).then(nd => wv.evaluateJavaScript(`applyData(${JSON.stringify(nd)}, ${manual})`, false)).catch(() => {});
+      load(manual).then(nd => wv.evaluateJavaScript(`applyData(${JSON.stringify(nd)}, ${manual})`, false))
+        .catch(() => wv.evaluateJavaScript(`applyData(null, ${manual})`, false).catch(() => {}));
       return false;
     }
     if (url.startsWith("scriptable://")) { Safari.open(url); return false; }

@@ -20,7 +20,11 @@ function mock(kind){
   }
   const hours=[];const end=Math.floor(now/H)*H+H;
   for(let i=23;i>=0;i--){const t0=end-(i+1)*H,xs=hist.filter(x=>x[0]>=t0&&x[0]<t0+H),gw=xs.filter(x=>x[3]!=='iphone');const lat=gw.filter(x=>x[1]).map(x=>x[2]).sort((a,b)=>a-b);
-    hours.push({t:t0,n:xs.length,ok:gw.filter(x=>x[1]).length,fail:gw.filter(x=>!x[1]).length,iphone:xs.length-gw.length,retry:0,ms:lat.length?lat[Math.floor(lat.length/2)]:null})}
+    const lastFail=gw.filter(x=>!x[1]).pop();
+    const why=lastFail?(lastFail[0]>now-H?'请求超时：网关没有响应（可能被冻结、断网或隧道未就绪）':'连接被拒绝：网关服务端没在运行'):null;
+    // one entry per 10-minute slot here, so n/ok/fail are slot counts; panel + manual checks make 'checks' larger
+    hours.push({t:t0,n:xs.length,ok:gw.filter(x=>x[1]).length,fail:gw.filter(x=>!x[1]).length,iphone:xs.length-gw.length,
+      retry:gw.filter(x=>x[3]==='retry').length,ms:lat.length?lat[Math.floor(lat.length/2)]:null,checks:xs.length*2+(i%5===0?3:0),why})}
   const battery=hist.filter(x=>x[1]).map(x=>[x[0],x[4],x[5]]);
   const lastOk=battery[battery.length-1];
   const g = kind==='down'
