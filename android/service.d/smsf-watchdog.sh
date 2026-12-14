@@ -12,23 +12,26 @@
 # 查看状态：su -c 'sh /data/adb/service.d/smsf-watchdog.sh status'
 # 停止：    su -c 'sh /data/adb/service.d/smsf-watchdog.sh stop'
 
-INTERVAL=60
+# 下面的 SMSF_WD_* 环境变量只给测试用（tests/watchdog.test.sh），手机上不设置，保持默认值
+INTERVAL=${SMSF_WD_INTERVAL:-60}
 PORT=5000
 PKGS="cn.ppps.forwarder com.idormy.sms.forwarder"
-TS_MODULES="/data/adb/modules/magisk-tailscaled /data/adb/modules/tailscale_xio"
-DIR=/data/adb/smsf-watchdog
+MODDIR=${SMSF_WD_MODDIR:-/data/adb/modules}
+TS_MODULES="$MODDIR/magisk-tailscaled $MODDIR/tailscale_xio"
+DIR=${SMSF_WD_DIR:-/data/adb/smsf-watchdog}
 LOG=$DIR/watchdog.log
 PIDF=$DIR/pid
-BB=/data/adb/magisk/busybox
-COOLDOWN=600
+BB=${SMSF_WD_BB:-/data/adb/magisk/busybox}
+COOLDOWN=${SMSF_WD_COOLDOWN:-600}
+START_DELAY=${SMSF_WD_START_DELAY:-30}
 
 mkdir -p "$DIR"
 log() { echo "$(date '+%m-%d %H:%M:%S') $*" >> "$LOG"; }
 trim_log() { [ "$(wc -l < "$LOG" 2>/dev/null || echo 0)" -gt 2000 ] && tail -n 1000 "$LOG" > "$LOG.tmp" && mv "$LOG.tmp" "$LOG"; }
 
 find_pkg() { for p in $PKGS; do pm path "$p" >/dev/null 2>&1 && { echo "$p"; return; }; done; }
-ts_bin() { command -v tailscale 2>/dev/null || ls /data/adb/modules/*/system/bin/tailscale 2>/dev/null | head -n1; }
-ts_svc() { command -v tailscaled.service 2>/dev/null || ls /data/adb/modules/*/system/bin/tailscaled.service 2>/dev/null | head -n1; }
+ts_bin() { command -v tailscale 2>/dev/null || ls "$MODDIR"/*/system/bin/tailscale 2>/dev/null | head -n1; }
+ts_svc() { command -v tailscaled.service 2>/dev/null || ls "$MODDIR"/*/system/bin/tailscaled.service 2>/dev/null | head -n1; }
 ts_disabled() { for m in $TS_MODULES; do [ -d "$m" ] && { [ -f "$m/disable" ] || [ -f "$m/remove" ]; } && return 0; done; return 1; }
 ts_ok() { b=$(ts_bin); [ -n "$b" ] && "$b" status >/dev/null 2>&1; }
 
@@ -76,7 +79,7 @@ if [ -f "$PIDF" ] && kill -0 "$(cat "$PIDF")" 2>/dev/null; then exit 0; fi
 
 (
   while [ "$(getprop sys.boot_completed)" != "1" ]; do sleep 5; done
-  sleep 30
+  sleep "$START_DELAY"
   [ -x "$BB" ] || BB=busybox
   PKG=$(find_pkg)
   log "启动：包名=${PKG:-未找到}"
