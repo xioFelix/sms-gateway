@@ -12,11 +12,12 @@ const WRONG_KEY = "00112233445566778899aabbccddeeff"; // secret-scan:ignore (del
 const SRC = read("iphone/surge/smsf_gateway.js");
 
 // ---- fake SmsForwarder -------------------------------------------------
-const server = { mode: "ok", failFirst: 0 };
+const server = { mode: "ok", failFirst: 0, hits: 0 };
 const srv = http.createServer((req, res) => {
   let b = "";
   req.on("data", d => (b += d));
   req.on("end", () => {
+    server.hits++;
     if (server.mode === "down" || server.failFirst > 0) { server.failFirst--; res.destroy(); return; }
     try { sm4Decrypt(KEY, b); } catch (e) { res.end(sm4Encrypt(KEY, JSON.stringify({ code: 500, msg: "解密失败" }))); return; }
     const data = req.url === "/config/query"
@@ -134,4 +135,52 @@ test("bridge payload: shape, CORS, no secrets, no raw history", async () => {
   assert.equal(r.response.headers["Access-Control-Allow-Origin"], "*");
   assert.ok(!body.includes(KEY), "SM4 key must not leak through the bridge");
   assert.ok(!/(?<!\d)1[3-9]\d{9}(?!\d)/.test(body), "no phone numbers in the bridge");
+});
+
+// ---- availability is counted per 10-minute slot ----------------------------
+const SLOT = 10 * 60000;
+function alignTo(minutesAhead) {   // offset so that Date.now() sits exactly at a slot boundary
+  const t = realNow() + minutesAhead * 60000;
+  return Math.ceil(t / SLOT) * SLOT - realNow();
+}
+const reset = () => { for (const k of Object.keys(store)) delete store[k]; take(); };
+
+test("tapping 'check now' many times does not raise availability", async () => {
+  reset();
+  const base = alignTo(2000);
+  server.mode = "down"; probeOk = true;
+  offset = base + 60000; await run("action=check");                 // slot 1: gateway down
+  server.mode = "ok";
+  for (let i = 0; i < 20; i++) { offset = base + SLOT + 60000 + i * 10000; await run("action=check"); }  // slot 2: 20 successes
+  offset = base + 2 * SLOT - 1000;
+  const p = await run("action=panel", { key: null });               // one more success, still slot 2
+  assert.match(p.content, /24h 可用 50%/, "2 slots: one failed, one ok → 50 %, not 21/22");
+  const j = JSON.parse((await run("action=bridge", { key: null })).response.body);
+  const hrs = j.hours.filter(h => h.n);
+  assert.equal(hrs.reduce((a, h) => a + h.ok, 0), 1);
+  assert.equal(hrs.reduce((a, h) => a + h.fail, 0), 1);
+  assert.equal(hrs.reduce((a, h) => a + h.checks, 0), 22, "raw check count is still reported (1 + 20 + panel)");
+});
+
+test("each hour carries the reason of its last failure", async () => {
+  const j = JSON.parse((await run("action=bridge", { key: null })).response.body);
+  const failed = j.hours.filter(h => h.fail);
+  assert.equal(failed.length, 1);
+  assert.match(failed[0].why, /超时/);
+  assert.ok(j.hours.filter(h => !h.fail).every(h => h.why === null));
+});
+
+test("forced checks less than 30 s apart do not hit the gateway", async () => {
+  const URL = "http://smsf-bridge.example.com/status?force=1";
+  offset += 5 * 60000;
+  await run("action=bridge", { key: null, url: URL });              // > 30 s since last check → checks
+  const hits = server.hits;
+  offset += 10000;
+  const r = JSON.parse((await run("action=bridge", { key: null, url: URL })).response.body);
+  assert.equal(server.hits, hits, "no request to SmsForwarder");
+  assert.equal(r.throttled, true);
+  offset += 40000;
+  const r2 = JSON.parse((await run("action=bridge", { key: null, url: URL })).response.body);
+  assert.ok(server.hits > hits, "checks again after the gap");
+  assert.equal(r2.throttled, undefined);
 });

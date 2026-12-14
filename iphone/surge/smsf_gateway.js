@@ -1,5 +1,7 @@
 /**
- * 短信网关（SmsForwarder）—— Surge 脚本 v2.3
+ * 短信网关（SmsForwarder）—— Surge 脚本 v2.4
+ *   v2.4：可用率按 10 分钟时段统计（连续点「立即检查」不会刷高可用率）；30 秒内重复的强制检查直接返回上次结果；
+ *         每小时数据带上检查次数和失败原因，详情页可以拖动查看
  *   v2.3：密钥不再写在本文件里，改从 Surge 配置的 argument 读取（sm4Key=...），并记进 $persistentStore；
  *         这样本文件可以放进 git，更新覆盖时也不用重填密钥
  *   v2.2：读取设备名称、SIM 备注，供小组件做标题
@@ -37,6 +39,8 @@ const CONFIG = {
   lowBattery: 20,                        // 未接电源且电量 ≤ 此值时报警
   highTemp: 45,                          // 电池温度 ≥ 此值（℃）时报警
   bridgeRefreshMin: 5,                   // 小组件来取数据时，数据超过几分钟就先现场检查
+  forceMinGapSec: 30,                    // 「立即检查」的最小间隔（秒），更频繁的点击直接返回上次结果
+  slotMin: 10,                           // 可用率按多少分钟一个时段统计；每个时段只算一次（取时段内最后一次结果）
   historyHours: 26,                      // 保留多久的检查记录
   // 保号短信：每项 {sim: 卡槽, to: 号码, text: 内容}。先确认运营商的保号规则再填，留空则不发
   keepalive: [
@@ -304,18 +308,33 @@ function reasonText(kind, err) {
   return e || "未知错误";
 }
 
-// 最近 24 小时统计：只统计网关侧结果（iPhone 自己没连上的不算网关的锅）
+// 把检查记录按时段归并：每个时段只算一次，取时段内最后一次网关侧结果。
+// 这样手动连续检查、面板和定时任务重复检查，都不会改变可用率。
+// 返回 [{ t, ok, kind, ms, retry, why, checks, iphone }]，按时间排序
+function slotsOf(entries) {
+  const L = CONFIG.slotMin * 60000, map = new Map();
+  for (const x of entries) {
+    const k = Math.floor(x[0] / L) * L;
+    const sl = map.get(k) || { t: k, ok: null, kind: null, ms: 0, retry: false, why: null, checks: 0, iphone: 0 };
+    sl.checks++;
+    if (x[3] === "iphone") sl.iphone++;
+    else { sl.ok = !!x[1]; sl.kind = x[3]; sl.ms = x[1] ? x[2] : 0; sl.retry = x[3] === "retry"; sl.why = x[1] ? null : x[7] || null; }
+    map.set(k, sl);
+  }
+  return [...map.values()].sort((a, b) => a.t - b.t);
+}
+
+// 最近 24 小时统计：只统计网关侧结果（iPhone 自己没连上的不算网关的锅），按时段计数
 function history24(s) {
   const h = (s.hist || []).filter(x => Date.now() - x[0] < 24 * 3600000);
-  const gw = h.filter(x => x[3] !== "iphone");
-  const ok = gw.filter(x => x[1]);
-  const lat = ok.map(x => x[2]).filter(x => x > 0).sort((a, b) => a - b);
+  const sl = slotsOf(h), gw = sl.filter(x => x.ok !== null), ok = gw.filter(x => x.ok);
+  const lat = ok.map(x => x.ms).filter(x => x > 0).sort((a, b) => a - b);
   return {
     total: h.length,
     gwChecks: gw.length,
     availability: gw.length ? Math.round((ok.length / gw.length) * 1000) / 10 : null,
     p50: lat.length ? lat[Math.floor(lat.length / 2)] : null,
-    iphoneFails: h.filter(x => x[3] === "iphone").length,
+    iphoneFails: sl.filter(x => x.ok === null && x.iphone).length,
     gwFails: gw.length - ok.length,
   };
 }
@@ -387,7 +406,8 @@ async function check(alwaysNotify) {
   // ---- 记录历史 ----
   const hist = (prev.hist || []).filter(x => now - x[0] < CONFIG.historyHours * 3600000);
   hist.push([now, cur.ok ? 1 : 0, cur.ms || 0, cur.ok ? (cur.retried ? "retry" : "ok") : cur.kind,
-    cur.ok ? cur.level : null, cur.ok ? (cur.onPower ? 1 : 0) : null, cur.ok ? cur.temp : null]);
+    cur.ok ? cur.level : null, cur.ok ? (cur.onPower ? 1 : 0) : null, cur.ok ? cur.temp : null,
+    cur.ok ? null : reasonText(cur.kind, cur.err)]);
   cur.hist = hist;
   if (!cur.ok) {
     cur.reason = reasonText(cur.kind, cur.err);
@@ -469,12 +489,16 @@ function compact(s) {
   for (let i = 23; i >= 0; i--) {
     const t0 = end - (i + 1) * H, t1 = t0 + H;
     const xs = h.filter(x => x[0] >= t0 && x[0] < t1);
-    const gw = xs.filter(x => x[3] !== "iphone");
-    const lat = gw.filter(x => x[1] && x[2] > 0).map(x => x[2]).sort((a, b) => a - b);
+    const sl = slotsOf(xs), gw = sl.filter(x => x.ok !== null);
+    const lat = xs.filter(x => x[1] && x[3] !== "iphone" && x[2] > 0).map(x => x[2]).sort((a, b) => a - b);
+    // 这一小时里最后一次网关侧失败的原因（旧记录没有原因时，从最近失败列表里按时间找）
+    const lastFail = xs.filter(x => !x[1] && x[3] !== "iphone").pop();
+    const why = lastFail ? lastFail[7] || ((s.failures || []).find(f => f[0] === lastFail[0]) || [])[2] || reasonText(lastFail[3], "") : null;
     hours.push({
-      t: t0, n: xs.length, ok: gw.filter(x => x[1]).length, fail: gw.filter(x => !x[1]).length,
-      iphone: xs.length - gw.length, retry: xs.filter(x => x[3] === "retry").length,
+      t: t0, n: sl.length, ok: gw.filter(x => x.ok).length, fail: gw.filter(x => !x.ok).length,
+      iphone: sl.filter(x => x.ok === null && x.iphone).length, retry: gw.filter(x => x.retry).length,
       ms: lat.length ? lat[Math.floor(lat.length / 2)] : null,
+      checks: xs.length, why,
     });
   }
   const g = Object.assign({}, s);
@@ -494,10 +518,13 @@ async function bridge() {
   let s = readState();
   const checking = parseInt($persistentStore.read(STORE_KEY + "_checking") || "0", 10);
   const busy = checking && Date.now() - checking < 40000;       // 定时任务正在检查，就别重复查
-  if (!busy && (force || !s.ts || Date.now() - s.ts > CONFIG.bridgeRefreshMin * 60000)) {
+  // 「立即检查」连点：距上次检查不到 forceMinGapSec 秒就不再打扰网关，直接返回上次结果
+  const throttled = force && s.ts && Date.now() - s.ts < CONFIG.forceMinGapSec * 1000;
+  if (!busy && !throttled && (force || !s.ts || Date.now() - s.ts > CONFIG.bridgeRefreshMin * 60000)) {
     try { s = await check(false); } catch (e) {}
   }
   const out = compact(s);
+  if (throttled) out.throttled = true;
   out.extra = {};
   for (const k of CONFIG.bridgeKeys) out.extra[k] = $persistentStore.read(k);
   $done({
