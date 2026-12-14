@@ -8,7 +8,7 @@
 
 | 设备 | 作用 | 与谁通信 |
 |---|---|---|
-| 安卓网关 | 插着 SIM 卡；SmsForwarder 接口在 `:5000`（SM4）；Tailscale 地址 `100.x.y.z` | Bark（推送短信） |
+| 安卓网关 | 插着 SIM 卡；SmsForwarder 接口在 `:5000`（SM4）；经 Tailscale `100.x.y.z` 访问（也可以用其他 VPN 或局域网，见 [setups.zh-CN.md](setups.zh-CN.md)） | Bark（推送短信） |
 | iPhone | 监控、提醒、小组件、发短信 | 经 Tailscale 访问网关 |
 | 探测主机 | tailnet 上任意一台常开的机器 | 只在检查失败时才访问 |
 | Bark 服务器 | 把短信推送转给 iPhone | —— |
@@ -55,11 +55,12 @@ sequenceDiagram
 
 | 检查 | 修复（连续失败 2 次才动手，10 分钟内最多一次） |
 |---|---|
-| `tailscale status` 正常 | `tailscaled.service restart`；Magisk 模块被禁用时跳过 |
+| `tailscale status` 正常（没装 Tailscale 模块时跳过） | `tsctl restart`（Tailscale XIO）或 `tailscaled.service restart`（magisk-tailscaled）；模块被禁用时跳过 |
 | SmsForwarder 在 127.0.0.1:5000 能响应 HTTP（只看端口开着不够：App 被冻结时端口还开着） | 强制停止并重启 SmsForwarder 的服务 |
 
-`smsf-fw.sh` 为 IPv4 和 IPv6 各加一条 `INPUT -p tcp --dport 5000 ! -i lo -j DROP`。
-Tailscale 的 userspace 模式经 `lo` 送入 tailnet 流量，所以只有 tailnet 能访问。
+`smsf-fw.sh` 把 5000 端口的流量（IPv4 和 IPv6）交给自己的链 `SMSF_FW`：放行的网卡和来源地址直接通过，其余丢弃。
+默认只放行 `lo`；Tailscale 的 userspace 模式经 `lo` 送入 tailnet 流量，所以只有 tailnet 能访问。
+其他用法可以在手机上的 `/data/adb/smsf-fw.conf` 里加 `ALLOW_IFACES` 和 `ALLOW_SRC`。
 
 ## 状态桥接口
 

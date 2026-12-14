@@ -8,7 +8,7 @@
 
 | Device | Role | Talks to |
 |---|---|---|
-| Android gateway | Holds the SIMs; SmsForwarder API on `:5000` (SM4); Tailscale address `100.x.y.z` | Bark (outgoing pushes) |
+| Android gateway | Holds the SIMs; SmsForwarder API on `:5000` (SM4); reachable via Tailscale `100.x.y.z` (or another VPN / LAN, see [setups.md](setups.md)) | Bark (outgoing pushes) |
 | iPhone | Monitors, alerts, widget, sends SMS | Gateway over Tailscale |
 | Probe host | Any other always-on tailnet machine | Only contacted when a check fails |
 | Bark server | Relays SMS pushes to the iPhone | — |
@@ -55,11 +55,13 @@ A 40-second lock stops the widget and the cron job from checking at the same tim
 
 | Check | Repair (after 2 failures in a row, at most once per 10 min) |
 |---|---|
-| `tailscale status` works | `tailscaled.service restart` — skipped if the Magisk module is disabled |
+| `tailscale status` works (skipped when no Tailscale module is installed) | `tsctl restart` (Tailscale XIO) or `tailscaled.service restart` (magisk-tailscaled); skipped if the module is disabled |
 | SmsForwarder answers HTTP on 127.0.0.1:5000 (an open port is not enough: a frozen app keeps it open) | force-stop and restart SmsForwarder's services |
 
-`smsf-fw.sh` adds `INPUT -p tcp --dport 5000 ! -i lo -j DROP` for IPv4 and IPv6. Tailscale in userspace mode
-delivers tailnet traffic through `lo`, so only the tailnet gets through.
+`smsf-fw.sh` sends port-5000 traffic (IPv4 and IPv6) to its own chain `SMSF_FW`: allowed interfaces and source
+addresses return, everything else is dropped. The default allows only `lo`; Tailscale in userspace mode delivers
+tailnet traffic through `lo`, so only the tailnet gets through. `/data/adb/smsf-fw.conf` on the phone can add
+`ALLOW_IFACES` and `ALLOW_SRC` for other setups.
 
 ## Status bridge API
 

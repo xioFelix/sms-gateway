@@ -2,7 +2,7 @@
 
 [English](README.md) | **简体中文**
 
-把一台闲置的、已 root 的安卓手机变成短信网关，在 iPhone 上查看状态、收发短信。
+把一台闲置的安卓手机变成短信网关，在 iPhone 上查看状态、收发短信。
 
 - **收短信：** 网关上的卡收到的每一条短信，都会推送到 iPhone。
 - **发短信：** 在 iPhone 上选一张网关上的卡发短信。
@@ -23,14 +23,24 @@
 3. **小组件**从同一台 iPhone 上的 Surge 读取状态，所以不需要密钥。
 4. **SmsForwarder** 把收到的每条短信经 **Bark** 推送到 iPhone。
 
-设备之间的所有通信都走 **Tailscale**，并且再加一层 **SM4 加密**。网关的端口只对 Tailscale 开放。
+在推荐用法里，设备之间的所有通信都走 **Tailscale**，并且再加一层 **SM4 加密**，网关的端口只对 Tailscale 开放。
 详细说明：[docs/architecture.zh-CN.md](docs/architecture.zh-CN.md)。
+
+## 需要什么
+
+| 必需 | 可选 |
+|---|---|
+| 一台插着 SIM 卡的安卓手机 + **SmsForwarder** | **Root**（Magisk / KernelSU / APatch）：网关上的防火墙和看门狗 |
+| 一台装了 **Bark** 的 iPhone（收短信） | **Tailscale**：在任何地方都能访问网关；也可以用其他 VPN，或者只在家里 Wi-Fi 用 |
+| 发短信用 **Scriptable**，监控用 **Surge** | 一台电脑：一条命令部署更新、跑测试 |
+
+不用 Tailscale 或不 root？[docs/setups.zh-CN.md](docs/setups.zh-CN.md) 说明了每种组合，包括只在家里 Wi-Fi 用的方法。
 
 ## 各设备上运行什么
 
 | 设备 | 软件 | 仓库里的文件 | 作用 | 配置指南 |
 |---|---|---|---|---|
-| **安卓网关** | Magisk、Tailscale 模块、SmsForwarder | `android/service.d/` | 插着 SIM 卡，提供短信接口，转发收到的短信，防火墙，看门狗 | [docs/android.zh-CN.md](docs/android.zh-CN.md) |
+| **安卓网关** | SmsForwarder；可选：root、Tailscale | `android/service.d/`（仅 root） | 插着 SIM 卡，提供短信接口，转发收到的短信；root 后还有防火墙和看门狗 | [docs/android.zh-CN.md](docs/android.zh-CN.md) |
 | **iPhone** | Surge、Scriptable、Bark | `iphone/surge/`、`iphone/scriptable/` | 监控、提醒、小组件、发短信、收推送 | [docs/iphone.zh-CN.md](docs/iphone.zh-CN.md) |
 | **电脑**（可选） | git、Node、adb | `tools/`、`computer/` | 把更新部署到两台手机，跑测试 | [CONTRIBUTING.zh-CN.md](CONTRIBUTING.zh-CN.md) |
 
@@ -75,7 +85,7 @@ tools/deploy.sh android    # 网关用 USB 连电脑：以 root 安装脚本，�
 
 ## 安全（一段话）
 
-能访问网关接口的人，就能用你的号码发短信、看到你的验证码。所以接口只能经 Tailscale 访问，每个请求都经 SM4 加密，
+能访问网关接口的人，就能用你的号码发短信、看到你的验证码。所以每个请求都经 SM4 加密，防火墙只让 Tailscale（或你放行的来源）访问接口，
 而且**仓库里不存任何密钥**：密钥只在你的 Surge 配置和 iOS 钥匙串里。提交前钩子和 CI 会拦截任何像密钥、token
 或手机号的内容。详见 [SECURITY.zh-CN.md](SECURITY.zh-CN.md)。
 
@@ -90,6 +100,12 @@ python3 tools/screenshots.py       # 重新生成 docs/images（先运行 node t
 ```
 
 规范和发布流程：[CONTRIBUTING.zh-CN.md](CONTRIBUTING.zh-CN.md)。
+
+## 相关项目
+
+- [**Magisk-Tailscale-XIO**](https://github.com/xioFelix/Magisk-Tailscale-XIO)：把 Tailscale 做成 Magisk /
+  KernelSU / APatch 模块。跑在 userspace 模式，不占手机的 VPN 位置，能和 sing-box 同时用；自动跟随官方版本，
+  有 WebUI，崩溃后自动重启。推荐用法里网关用的就是这个模块。
 
 ## 许可
 

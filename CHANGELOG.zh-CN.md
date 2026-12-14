@@ -7,6 +7,20 @@
 
 ## [未发布]
 
+## [2026.12.14.3] - 2026-12-14
+
+### 新增
+- **Root 和 Tailscale 都是可选的。** 新指南 [docs/setups.zh-CN.md](docs/setups.zh-CN.md)：每个功能需要什么，以及四种用法：
+  root + Tailscale、root + 其他 VPN、root 且只在家里 Wi-Fi 用、不 root。
+- **防火墙 v2：** 规则放在独立的 `SMSF_FW` 链里。手机上的 `/data/adb/smsf-fw.conf` 可以放行其他 VPN 网卡
+  （`ALLOW_IFACES`）或固定地址（`ALLOW_SRC`）。`smsf-fw.sh now` 立即生效，`smsf-fw.sh remove` 全部撤销。
+  第一次运行时会自动删掉 v1 的规则。
+- 相关项目：[Magisk-Tailscale-XIO](https://github.com/xioFelix/Magisk-Tailscale-XIO)，现在是推荐的 Tailscale 模块。
+
+### 修复
+- **看门狗：** 配合 Tailscale XIO 模块时没法重启 Tailscale（它只认识 `tailscaled.service`）。现在有 `tsctl` 就用
+  `tsctl restart`；没装任何 Tailscale 模块时整个跳过 Tailscale 检查。
+
 ## [2026.12.14.2] - 2026-12-14
 
 ### 变更
@@ -38,7 +52,8 @@
   加上 `&sm4Key=<32 位十六进制>`。
 - **小组件 v3：** 标题显示 SmsForwarder 里的设备名；详情页数据变化时有弹簧动画。
 
-[未发布]: ../../compare/v2026.12.14.2...HEAD
+[未发布]: ../../compare/v2026.12.14.3...HEAD
+[2026.12.14.3]: ../../compare/v2026.12.14.2...v2026.12.14.3
 [2026.12.14.2]: ../../compare/v2026.12.14.1...v2026.12.14.2
 [2026.12.14.1]: ../../compare/v2026.12.14...v2026.12.14.1
 [2026.12.14]: ../../releases/tag/v2026.12.14

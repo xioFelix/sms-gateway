@@ -7,6 +7,22 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Releases are d
 
 ## [Unreleased]
 
+## [2026.12.14.3] - 2026-12-14
+
+### Added
+- **Root and Tailscale are optional.** New guide [docs/setups.md](docs/setups.md): what each feature needs, and
+  four setups — root + Tailscale, root + another VPN, root on home Wi-Fi only, no root.
+- **Firewall v2:** rules live in their own `SMSF_FW` chain. `/data/adb/smsf-fw.conf` on the phone can allow
+  another VPN interface (`ALLOW_IFACES`) or fixed addresses (`ALLOW_SRC`). `smsf-fw.sh now` applies at once,
+  `smsf-fw.sh remove` undoes everything. The v1 rule is removed automatically on the first run.
+- Related project: [Magisk-Tailscale-XIO](https://github.com/xioFelix/Magisk-Tailscale-XIO), now the
+  recommended Tailscale module.
+
+### Fixed
+- **Watchdog:** with the Tailscale XIO module it could not restart Tailscale (it only knew
+  `tailscaled.service`). It now uses `tsctl restart` when available, and skips the Tailscale check entirely
+  when no Tailscale module is installed.
+
 ## [2026.12.14.2] - 2026-12-14
 
 ### Changed
@@ -39,7 +55,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Releases are d
   `&sm4Key=<32 hex>` to the `短信网关-心跳` line in your Surge profile.
 - **Widget v3:** title shows the device name from SmsForwarder; dashboard changes animate with springs.
 
-[Unreleased]: ../../compare/v2026.12.14.2...HEAD
+[Unreleased]: ../../compare/v2026.12.14.3...HEAD
+[2026.12.14.3]: ../../compare/v2026.12.14.2...v2026.12.14.3
 [2026.12.14.2]: ../../compare/v2026.12.14.1...v2026.12.14.2
 [2026.12.14.1]: ../../compare/v2026.12.14...v2026.12.14.1
 [2026.12.14]: ../../releases/tag/v2026.12.14

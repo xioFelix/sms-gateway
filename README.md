@@ -2,7 +2,7 @@
 
 **English** | [简体中文](README.zh-CN.md)
 
-Use a spare rooted Android phone as an SMS gateway, and watch and control it from your iPhone.
+Use a spare Android phone as an SMS gateway, and watch and control it from your iPhone.
 
 - **Receive:** every SMS on the gateway's SIM cards arrives on your iPhone as a push.
 - **Send:** send an SMS from any SIM on the gateway, from the iPhone.
@@ -23,14 +23,25 @@ Use a spare rooted Android phone as an SMS gateway, and watch and control it fro
 3. The **widget** reads the status from Surge on the same iPhone, so it needs no keys.
 4. **SmsForwarder** pushes every incoming SMS to the iPhone through **Bark**.
 
-All traffic between the devices goes through **Tailscale** and is also **SM4-encrypted**.
-The gateway's port is closed to everything except Tailscale. Details: [docs/architecture.md](docs/architecture.md).
+In the recommended setup all traffic between the devices goes through **Tailscale** and is also
+**SM4-encrypted**, and the gateway's port is closed to everything except Tailscale. Details: [docs/architecture.md](docs/architecture.md).
+
+## What you need
+
+| Required | Optional |
+|---|---|
+| An Android phone with SIM cards + **SmsForwarder** | **Root** (Magisk / KernelSU / APatch): firewall and watchdog on the gateway |
+| An iPhone with **Bark** (incoming SMS) | **Tailscale**: reach the gateway from anywhere — or use another VPN, or only your home Wi-Fi |
+| **Scriptable** to send, **Surge** to monitor | A computer: deploy updates with one command, run tests |
+
+Not using Tailscale or root? [docs/setups.md](docs/setups.md) explains each combination, including
+home-Wi-Fi-only use.
 
 ## What runs where
 
 | Device | Software | Files in this repo | What it does | Setup guide |
 |---|---|---|---|---|
-| **Android gateway** | Magisk, Tailscale module, SmsForwarder | `android/service.d/` | Holds the SIMs, exposes the SMS API, forwards incoming SMS, firewall, watchdog | [docs/android.md](docs/android.md) |
+| **Android gateway** | SmsForwarder; optional: root, Tailscale | `android/service.d/` (root only) | Holds the SIMs, exposes the SMS API, forwards incoming SMS; with root also firewall and watchdog | [docs/android.md](docs/android.md) |
 | **iPhone** | Surge, Scriptable, Bark | `iphone/surge/`, `iphone/scriptable/` | Monitoring, alerts, widget, sending SMS, receiving pushes | [docs/iphone.md](docs/iphone.md) |
 | **Computer** (optional) | git, Node, adb | `tools/`, `computer/` | Deploy updates to both phones, run tests | [CONTRIBUTING.md](CONTRIBUTING.md) |
 
@@ -76,8 +87,8 @@ Read [CHANGELOG.md](CHANGELOG.md) first: entries marked **Action required** need
 ## Security in one paragraph
 
 Whoever can reach the gateway's API can send SMS from your numbers and read your verification codes.
-So the API is only reachable through Tailscale, every request is SM4-encrypted, and **no key is stored
-in this repo**: keys live in your Surge profile and the iOS Keychain. A pre-commit hook and CI block
+So every request is SM4-encrypted, the firewall lets only Tailscale (or what you allow) reach the API, and
+**no key is stored in this repo**: keys live in your Surge profile and the iOS Keychain. A pre-commit hook and CI block
 anything that looks like a key, token or phone number. Full details: [SECURITY.md](SECURITY.md).
 
 ## Development
@@ -91,6 +102,13 @@ python3 tools/screenshots.py       # regenerate docs/images (after: node tests/u
 ```
 
 Conventions and release process: [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Related projects
+
+- [**Magisk-Tailscale-XIO**](https://github.com/xioFelix/Magisk-Tailscale-XIO) — Tailscale as a Magisk /
+  KernelSU / APatch module. Runs in userspace mode, so it does not take the phone's VPN slot and works next to
+  sing-box; follows official releases, has a WebUI and restarts itself after a crash. This is the module the
+  gateway uses in the recommended setup.
 
 ## License
 

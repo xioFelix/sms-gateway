@@ -12,15 +12,18 @@ iPhone 上的三个 App 各管一件事：
 | | `iphone/scriptable/SmsF-初始化密钥.js` | 把 SM4 密钥存进 iOS 钥匙串（运行一次即可） |
 | **Bark** | —— | 显示网关转发过来的短信 |
 
-先配置好[安卓网关](android.zh-CN.md)：这里要用到它的 Tailscale 地址和 SM4 密钥。
+先配置好[安卓网关](android.zh-CN.md)：这里要用到它的地址和 SM4 密钥。
+只需要收短信？iPhone 上装 Bark 就够了，Surge 和 Scriptable 都可以跳过。
 
 ## Surge
 
-1. **Tailscale：** 打开 Surge 内置的 Tailscale，登录和网关同一个 tailnet。
+1. **网络：** 用 Tailscale（推荐）时，打开 Surge 内置的 Tailscale，登录和网关同一个 tailnet。
+   用其他 VPN 或只在家里 Wi-Fi 用：跳过这一步，见 [setups.zh-CN.md](setups.zh-CN.md)。
 2. **脚本：** 在 Mac 上运行 `tools/deploy.sh ios`，或者把 `smsf_gateway.js` 复制到 Surge 的 iCloud 文件夹。
 3. **地址：** 检查 `smsf_gateway.js` 开头的
-   - `CONFIG.server` = `http://<网关的 Tailscale IP>:5000`
-   - `CONFIG.probeUrl` = tailnet 上另一台常开的机器（用来区分「iPhone 没联网」和「网关挂了」）
+   - `CONFIG.server` = `http://<网关地址>:5000`，填它的 Tailscale、VPN 或局域网地址
+   - `CONFIG.probeUrl` = 同一网络里一直能访问到的东西，用来区分「iPhone 没联网」和「网关挂了」：
+     tailnet 上的另一台机器；只在家里 Wi-Fi 用时填路由器
 4. **配置：** 把 `iphone/surge/smsf-gateway.conf` 里的几行复制到你的 Surge 配置，把 `YOUR_SM4_KEY`
    换成网关的密钥。密钥**只**填在心跳那一行，其他几行会共用它。
 
@@ -97,7 +100,7 @@ iPhone 上的三个 App 各管一件事：
 | 配置错误 · SM4 密钥没填或格式不对 | 在心跳那一行加 `&sm4Key=<32 位十六进制>`，再手动检查一次 |
 | 配置错误 · 密钥或安全模式和网关不一致 | 从 SmsForwarder 重新复制密钥；安全模式必须是 SM4 |
 | 配置错误 · 网关没开「远程查电量」 | 在 SmsForwarder → 服务端 里打开 |
-| 未连通 | 重新连接 Surge 的 Tailscale；确认 iPhone 有网 |
+| 未连通 | 重新连接 Surge 的 Tailscale（或你的 VPN）；确认 iPhone 有网。只在家里 Wi-Fi 用时，人不在家就会这样，属于正常 |
 | 离线 · 请求超时 / 连接被拒绝 | 去查网关：[android.zh-CN.md → 故障排查](android.zh-CN.md#故障排查) |
 | SmsF发短信 提示没有密钥 | 重新运行 SmsF-初始化密钥 |
 | 更新后还是旧版 | 等 iCloud 同步完，再用 `tools/deploy.sh status` 核对 |

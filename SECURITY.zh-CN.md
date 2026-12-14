@@ -11,7 +11,7 @@
 
 | 层 | 做法 | 位置 |
 |---|---|---|
-| 网络 | 5000 端口只接受本机回环；Tailscale 经 `lo` 送入 tailnet 流量，所以 Wi-Fi 和移动网络上的访问会被丢弃 | `android/service.d/smsf-fw.sh` |
+| 网络 | 5000 端口只接受你放行的来源。默认是本机回环，也就是 userspace 模式的 Tailscale；Wi-Fi 和移动网络上的访问会被丢弃。其他用法可以放行一个 VPN 网卡或一个局域网地址 | `android/service.d/smsf-fw.sh`、`/data/adb/smsf-fw.conf` |
 | Tailnet | 只有你自己的设备；可以再加 ACL，只允许 iPhone 访问网关的 5000 端口 | Tailscale 管理后台 |
 | 应用 | 每个请求和响应都用共享的 128 位密钥做 SM4-CBC 加密 | SmsForwarder → 服务端 |
 | 密钥 | 放在 Surge 配置 / `$persistentStore` 和 iOS 钥匙串里，绝不进 git | 见下文 |
@@ -19,6 +19,10 @@
 | 截图 | 只用模拟数据生成 | `tools/screenshots.py` |
 
 ### 已知局限
+
+- **不 root 就没有防火墙：** 网关所在 Wi-Fi 里的任何设备都能访问 5000 端口。保持 SM4 模式，避免共用网络。
+  见 [docs/setups.zh-CN.md](docs/setups.zh-CN.md)。
+- **绝不要把 5000 端口暴露到公网**（端口转发、SmsForwarder 的 frpc、公网代理）。
 
 - **SM4 模式没有防重放：** 用 SM4 时 SmsForwarder 不校验时间戳，被截获的请求可以再发一次。
   之所以能接受，只是因为 Tailscale 加密了链路、防火墙挡住了其他来源。绝不要用其他方式开放 5000 端口。

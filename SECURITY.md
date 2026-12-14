@@ -11,7 +11,7 @@ codes** — enough to take over accounts. Everything below keeps that API reacha
 
 | Layer | How | Where |
 |---|---|---|
-| Network | Port 5000 accepts only loopback; Tailscale delivers tailnet traffic via `lo`, so Wi-Fi / mobile peers are dropped | `android/service.d/smsf-fw.sh` |
+| Network | Port 5000 accepts only what you allow. Default: loopback, i.e. Tailscale in userspace mode; Wi-Fi / mobile peers are dropped. Other setups allow one VPN interface or one LAN address | `android/service.d/smsf-fw.sh`, `/data/adb/smsf-fw.conf` |
 | Tailnet | Only your devices; optionally an ACL that lets only the iPhone reach the gateway on 5000 | Tailscale admin console |
 | Application | Every request and response is SM4-CBC encrypted with a shared 128-bit key | SmsForwarder → 服务端 |
 | Keys | In the Surge profile / `$persistentStore` and the iOS Keychain — never in git | see below |
@@ -19,6 +19,10 @@ codes** — enough to take over accounts. Everything below keeps that API reacha
 | Screenshots | Generated from mock data only | `tools/screenshots.py` |
 
 ### Known limits
+
+- **Without root there is no firewall:** every device on the gateway's Wi-Fi can reach port 5000.
+  Keep SM4 on and avoid shared networks. See [docs/setups.md](docs/setups.md).
+- **Never expose port 5000 to the internet** (port forwarding, SmsForwarder's frpc, a public proxy).
 
 - **No replay protection in SM4 mode:** SmsForwarder does not check timestamps with SM4, so a captured
   request could be sent again. Acceptable only because Tailscale encrypts the link and the firewall blocks

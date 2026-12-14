@@ -12,15 +12,18 @@ Three apps on the iPhone do three jobs:
 | | `iphone/scriptable/SmsF-初始化密钥.js` | Save the SM4 key to the iOS Keychain (run once) |
 | **Bark** | — | Shows incoming SMS forwarded by the gateway |
 
-Set up the [Android gateway](android.md) first: you need its Tailscale address and SM4 key.
+Set up the [Android gateway](android.md) first: you need its address and SM4 key.
+Only receiving SMS? Bark is all you need on the iPhone — skip Surge and Scriptable.
 
 ## Surge
 
-1. **Tailscale:** turn on Surge's built-in Tailscale and log in to the same tailnet as the gateway.
+1. **Network:** with Tailscale (recommended), turn on Surge's built-in Tailscale and log in to the same
+   tailnet as the gateway. Another VPN or home Wi-Fi only: skip this, see [setups.md](setups.md).
 2. **Script:** run `tools/deploy.sh ios` on a Mac, or copy `smsf_gateway.js` into Surge's iCloud folder.
 3. **Addresses:** at the top of `smsf_gateway.js`, check
-   - `CONFIG.server` = `http://<gateway Tailscale IP>:5000`
-   - `CONFIG.probeUrl` = any other always-on machine on your tailnet (used to tell "iPhone offline" from "gateway down")
+   - `CONFIG.server` = `http://<gateway address>:5000` — its Tailscale, VPN or LAN address
+   - `CONFIG.probeUrl` = something always reachable on the same network, used to tell "iPhone offline" from
+     "gateway down": another tailnet machine, or your router when you use home Wi-Fi only
 4. **Profile:** copy the lines from `iphone/surge/smsf-gateway.conf` into your Surge profile and replace
    `YOUR_SM4_KEY` with the gateway's key. The key goes **only** on the heartbeat line; the other lines reuse it.
 
@@ -44,7 +47,7 @@ Set up the [Android gateway](android.md) first: you need its Tailscale address a
 ## Scriptable
 
 1. Copy the three scripts into Scriptable's iCloud folder (`tools/deploy.sh ios` does it). Keep the file names.
-2. In `SmsF发短信.js`, check `CONFIG.server` (same address as Surge) and `CONFIG.mode` = `"sm4"`.
+2. In `SmsF发短信.js`, check `CONFIG.server` (same address as in Surge) and `CONFIG.mode` = `"sm4"`.
 3. Run **SmsF-初始化密钥** and paste the SM4 key. It is stored in the iOS Keychain, not in the script.
 4. Run **SmsF发短信** to test: pick a SIM → number (remembers the last one) → text (prefilled from the clipboard).
    It also works from Shortcuts with the parameter `{"sim": 1, "to": "10086", "text": "…"}`.
@@ -97,7 +100,7 @@ Turn on Bark encryption with the same key and IV on both sides.
 | 配置错误 · SM4 密钥没填或格式不对 | Add `&sm4Key=<32 hex>` to the heartbeat line, run the manual check |
 | 配置错误 · 密钥或安全模式和网关不一致 | Copy the key again from SmsForwarder; security mode must be SM4 |
 | 配置错误 · 网关没开「远程查电量」 | Turn it on in SmsForwarder → 服务端 |
-| 未连通 | Reconnect Surge's Tailscale; check the iPhone has internet |
+| 未连通 | Reconnect Surge's Tailscale (or your VPN); check the iPhone has internet. Home Wi-Fi only: expected while you are away |
 | 离线 · 请求超时 / 连接被拒绝 | Look at the gateway: [android.md → Troubleshooting](android.md#troubleshooting) |
 | SmsF发短信 says the key is missing | Run SmsF-初始化密钥 again |
 | Still the old version after updating | Wait for iCloud to sync, then `tools/deploy.sh status` |
