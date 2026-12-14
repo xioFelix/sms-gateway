@@ -23,10 +23,19 @@ new_sandbox() {
   stub tailscaled.service 'echo "tailscaled.service $*" >> $S/calls'
   # busybox wget: exit 0 when the HTTP server is "up"
   stub busybox   '[ "$(cat $S/state/http 2>/dev/null)" != down ]'
-  # iptables / ip6tables keep their rules in a file; supports -C, -I, -D
+  # iptables / ip6tables keep "<CHAIN> <rule>" lines in a file; chains are "#chain <NAME>" lines.
+  # Supports -N -F -X -A -I -C -D, enough for smsf-fw.sh.
   for t in iptables ip6tables; do
-    stub "$t" 'R=$S/state/'"$t"'.rules; touch $R; op=$1; shift; rule="$*"
-case $op in -C) grep -qxF -- "$rule" $R;; -I) echo "$rule" >> $R;; -D) grep -vxF -- "$rule" $R > $R.n; mv $R.n $R;; esac'
+    stub "$t" 'R=$S/state/'"$t"'.rules; touch $R; op=$1; c=$2; shift 2; rule="$c $*"
+case $op in
+  -N) grep -qxF "#chain $c" $R && exit 1; echo "#chain $c" >> $R ;;
+  -F) grep -qxF "#chain $c" $R || exit 1; grep -v "^$c " $R > $R.n; mv $R.n $R ;;
+  -X) grep -vxF "#chain $c" $R > $R.n; mv $R.n $R ;;
+  -A) echo "$rule" >> $R ;;
+  -I) { echo "$rule"; cat $R; } > $R.n; mv $R.n $R ;;
+  -C) grep -qxF -- "$rule" $R ;;
+  -D) grep -qxF -- "$rule" $R || exit 1; awk -v r="$rule" '"'"'!d && $0==r {d=1; next} {print}'"'"' $R > $R.n; mv $R.n $R ;;
+esac'
   done
   export PATH="$SANDBOX/bin:$PATH"
 }
