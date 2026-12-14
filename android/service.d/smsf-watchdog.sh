@@ -2,7 +2,7 @@
 # 短信网关看门狗（root，Magisk service.d）
 #
 # 每分钟检查一次，并把异常记到日志里：
-#   1. tailscaled 是否在运行（模块被你在 Magisk 里关掉时不会去拉起）
+#   1. tailscaled 是否在运行（模块被你在 Magisk 里关掉时不会去拉起；没装 Tailscale 模块就跳过这项）
 #   2. SmsForwarder 的服务端是否真的能响应（不只是端口开着——应用被系统冻结时端口还在，但不回应）
 # 连续 2 次不正常才动手修复，且同一项 10 分钟内最多修复一次，避免反复重启。
 # 启动时还会把 SmsForwarder 加入省电白名单、允许后台运行，减少被系统冻结/休眠。
@@ -32,6 +32,14 @@ trim_log() { [ "$(wc -l < "$LOG" 2>/dev/null || echo 0)" -gt 2000 ] && tail -n 1
 find_pkg() { for p in $PKGS; do pm path "$p" >/dev/null 2>&1 && { echo "$p"; return; }; done; }
 ts_bin() { command -v tailscale 2>/dev/null || ls "$MODDIR"/*/system/bin/tailscale 2>/dev/null | head -n1; }
 ts_svc() { command -v tailscaled.service 2>/dev/null || ls "$MODDIR"/*/system/bin/tailscaled.service 2>/dev/null | head -n1; }
+# 重启 tailscaled：Tailscale XIO 模块用 tsctl restart，magisk-tailscaled 用 tailscaled.service restart
+ts_restart() {
+  if command -v tsctl >/dev/null 2>&1; then echo "tsctl restart"; tsctl restart >/dev/null 2>&1; return; fi
+  s=$(ts_svc); [ -n "$s" ] || { echo "找不到重启命令"; return 1; }
+  echo "$s restart"; "$s" restart >/dev/null 2>&1
+}
+# 没装任何 Tailscale 模块（不用 Tailscale 的用法）
+ts_absent() { [ -z "$(ts_bin)" ]; }
 ts_disabled() { for m in $TS_MODULES; do [ -d "$m" ] && { [ -f "$m/disable" ] || [ -f "$m/remove" ]; } && return 0; done; return 1; }
 ts_ok() { b=$(ts_bin); [ -n "$b" ] && "$b" status >/dev/null 2>&1; }
 
@@ -64,7 +72,7 @@ status() {
   pkg=$(find_pkg)
   echo "看门狗进程：$( [ -f "$PIDF" ] && kill -0 "$(cat "$PIDF")" 2>/dev/null && echo "运行中 (pid $(cat "$PIDF"))" || echo 未运行)"
   echo "SmsForwarder 包名：${pkg:-未找到}"
-  if ts_disabled; then echo "tailscaled：模块已在 Magisk 里关闭"; elif ts_ok; then echo "tailscaled：正常"; else echo "tailscaled：没在运行"; fi
+  if ts_absent; then echo "tailscaled：没装 Tailscale 模块，不检查"; elif ts_disabled; then echo "tailscaled：模块已在 Magisk 里关闭"; elif ts_ok; then echo "tailscaled：正常"; else echo "tailscaled：没在运行"; fi
   if http_ok; then echo "服务端：能响应"; elif port_listening; then echo "服务端：端口开着但不响应（疑似被系统冻结）"; else echo "服务端：没有在监听 $PORT"; fi
   echo "--- 最近 30 条日志 ---"; tail -n 30 "$LOG" 2>/dev/null
 }
@@ -91,7 +99,7 @@ if [ -f "$PIDF" ] && kill -0 "$(cat "$PIDF")" 2>/dev/null; then exit 0; fi
     [ -z "$PKG" ] && PKG=$(find_pkg) && [ -n "$PKG" ] && whitelist "$PKG"
 
     # ---- tailscaled ----
-    if ts_disabled; then
+    if ts_absent || ts_disabled; then
       ts_bad=0
     elif ts_ok; then
       [ $ts_bad -ge 2 ] && log "tailscaled 恢复"
@@ -100,8 +108,7 @@ if [ -f "$PIDF" ] && kill -0 "$(cat "$PIDF")" 2>/dev/null; then exit 0; fi
       ts_bad=$((ts_bad + 1))
       log "tailscaled 不正常（第 $ts_bad 次）"
       if [ $ts_bad -ge 2 ] && [ $((now - ts_fix)) -ge $COOLDOWN ]; then
-        s=$(ts_svc); log "→ 重启 tailscaled（${s:-找不到 tailscaled.service}）"
-        [ -n "$s" ] && "$s" restart >/dev/null 2>&1
+        log "→ 重启 tailscaled：$(ts_restart)"
         ts_fix=$now
       fi
     fi
@@ -124,7 +131,7 @@ if [ -f "$PIDF" ] && kill -0 "$(cat "$PIDF")" 2>/dev/null; then exit 0; fi
     fi
 
     # 每 6 小时记一条心跳，确认看门狗还活着
-    if [ $((now - last_hb)) -ge 21600 ]; then log "心跳：tailscaled=$(ts_ok && echo ok || echo bad) 服务端=$(http_ok && echo ok || echo bad)"; last_hb=$now; trim_log; fi
+    if [ $((now - last_hb)) -ge 21600 ]; then log "心跳：tailscaled=$(ts_absent && echo 未安装 || { ts_ok && echo ok || echo bad; }) 服务端=$(http_ok && echo ok || echo bad)"; last_hb=$now; trim_log; fi
     sleep $INTERVAL
   done
 ) &

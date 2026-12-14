@@ -42,12 +42,34 @@ echo up > "$SANDBOX/state/http"
 wait_for "$SANDBOX/wd/watchdog.log" "服务端恢复" && ok "logs recovery" || nok "logs recovery"
 stop_wd; cleanup
 
-echo "watchdog: tailscaled down"
+echo "watchdog: tailscaled down (magisk-tailscaled module)"
 new_sandbox
 echo down > "$SANDBOX/state/ts"
 start_wd 600
 wait_for "$SANDBOX/calls" "tailscaled.service restart" && ok "restarts tailscaled after 2 failures" || nok "restarts tailscaled after 2 failures"
 assert_eq "only once within cooldown" "$(count "$SANDBOX/calls" "tailscaled.service restart")" "1"
+stop_wd; cleanup
+
+echo "watchdog: tailscaled down (Tailscale XIO module)"
+new_sandbox
+echo down > "$SANDBOX/state/ts"
+printf '#!/bin/sh\necho "tsctl $*" >> %s/calls\n' "$SANDBOX" > "$SANDBOX/bin/tsctl"; chmod +x "$SANDBOX/bin/tsctl"
+start_wd 600
+wait_for "$SANDBOX/calls" "tsctl restart" && ok "uses tsctl restart" || nok "uses tsctl restart"
+assert_eq "does not call tailscaled.service" "$(count "$SANDBOX/calls" "tailscaled.service")" "0"
+assert_contains "logs the command it used" "$(LOG)" "重启 tailscaled：tsctl restart"
+stop_wd; cleanup
+
+echo "watchdog: no Tailscale installed (LAN-only setup)"
+new_sandbox
+rm -f "$SANDBOX/bin/tailscale" "$SANDBOX/bin/tailscaled.service"
+start_wd 600
+/bin/sleep 1
+assert_eq "never tries to restart Tailscale" "$(count "$SANDBOX/calls" "restart")" "0"
+assert_eq "no Tailscale errors in the log" "$(count "$SANDBOX/wd/watchdog.log" "tailscaled 不正常")" "0"
+assert_contains "status explains it" "$(sh "$WD" status)" "没装 Tailscale 模块"
+echo down > "$SANDBOX/state/http"
+wait_for "$SANDBOX/calls" "am force-stop" && ok "still repairs SmsForwarder" || nok "still repairs SmsForwarder"
 stop_wd; cleanup
 
 echo "watchdog: Tailscale module disabled in Magisk"
