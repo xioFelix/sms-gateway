@@ -33,7 +33,7 @@ sequenceDiagram
   GW->>SF: POST /config/query (every 6 h: device name, SIM labels, version)
   GW->>GW: save state, 26 h history, failures
   GW-->>Cron: notify only when the state changes
-  W->>GW: GET http://smsf-bridge…/status (answered inside Surge)
+  W->>GW: GET http://smsf-bridge.example.com/status (answered inside Surge)
   GW-->>W: compact JSON, no keys, no phone numbers
 ```
 
@@ -73,7 +73,9 @@ tailnet traffic through `lo`, so only the tailnet gets through. `/data/adb/smsf-
 
 ## Status bridge API
 
-`GET http://smsf-bridge.<your domain>/status` — answered by Surge on the iPhone. `?force=1` checks first.
+`GET http://smsf-bridge.example.com/status` — intercepted and answered by Surge on the iPhone, so the host does not
+need to exist. If you change it in the Surge profile, set the same URL as **状态桥地址** in SmsF-初始化密钥.
+`?force=1` checks first.
 
 ```jsonc
 {
@@ -103,7 +105,9 @@ Adding a field is a minor change; renaming or removing one is a major change (th
 | Surge `$persistentStore` | `smsf_gw_status` | state, history, failures |
 | | `smsf_gw_status_checking` | check lock |
 | | `smsf_secret_sm4Key`, `smsf_secret_signKey` | key remembered from the heartbeat argument |
-| iOS Keychain | `smsf_sm4_key`, `smsf_sign_key` | keys for SmsF发短信 |
+| | `smsf_setting_server`, `smsf_setting_probe` | gateway and probe addresses remembered from the heartbeat argument |
+| iOS Keychain | `smsf_server`, `smsf_bridge` | gateway address for SmsF发短信, bridge URL for the widget |
+| | `smsf_sm4_key`, `smsf_sign_key` | keys for SmsF发短信 |
 | | `smsf_last` | last SIM / number used |
 | Scriptable documents | `smsf_widget_cache.json` | last bridge payload (offline fallback) |
 | Gateway | `/data/adb/smsf-watchdog/` | watchdog log and pid |

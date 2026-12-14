@@ -63,7 +63,7 @@
 ```
 android/service.d/   smsf-fw.sh（防火墙）、smsf-watchdog.sh（看门狗）     → 装到网关的 /data/adb/service.d/
 iphone/surge/        smsf_gateway.js + smsf-gateway.conf（要加进 Surge 配置的几行）
-iphone/scriptable/   SmsF-网关小组件（小组件）、SmsF发短信（发短信）、SmsF-初始化密钥（保存密钥）
+iphone/scriptable/   SmsF-网关小组件（小组件）、SmsF发短信（发短信）、SmsF-初始化密钥（保存地址和密钥）
 computer/            sf_send.py —— 在终端里发一条测试短信
 tools/               deploy.sh、lint.sh、test.sh、check-secrets.sh、screenshots.py、architecture-diagram.py
 tests/               单元测试、shell 测试、无头浏览器测试
@@ -86,7 +86,7 @@ tools/deploy.sh android    # 网关用 USB 连电脑：以 root 安装脚本，�
 ## 安全（一段话）
 
 能访问网关接口的人，就能用你的号码发短信、看到你的验证码。所以每个请求都经 SM4 加密，防火墙只让 Tailscale（或你放行的来源）访问接口，
-而且**仓库里不存任何密钥**：密钥只在你的 Surge 配置和 iOS 钥匙串里。提交前钩子和 CI 会拦截任何像密钥、token
+而且**仓库里不存任何密钥和个人地址**：网关地址、密钥和探测地址只在你的 Surge 配置和 iOS 钥匙串里。提交前钩子和 CI 会拦截任何像密钥、token
 或手机号的内容。详见 [SECURITY.zh-CN.md](SECURITY.zh-CN.md)。
 
 ## 开发

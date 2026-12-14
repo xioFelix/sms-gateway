@@ -44,6 +44,16 @@ codes** — enough to take over accounts. Everything below keeps that API reacha
 
 **Never commit** a full Surge profile, `.p12` / `.pem` files, `.env`, or a screenshot of a settings page.
 
+### Personal addresses
+
+The gateway address, the probe address and the bridge host are **settings, not code**: they come from the
+Surge heartbeat argument (`&server=`, `&probe=`) and the iOS Keychain (`smsf_server`, `smsf_bridge`, set by
+SmsF-初始化密钥). The scripts only contain placeholders such as `smsf-bridge.example.com`.
+
+To make sure your own values never come back, list them — one per line — in `.git/secret-patterns`.
+That file lives inside `.git`, so it is never committed or pushed, and the secret scan blocks any commit that
+contains one of its lines. The scan also blocks Tailscale addresses (`100.64/10`).
+
 ## Screenshots you add yourself
 
 Use the generated images when you can. If you add a real screenshot, black out (do not blur):

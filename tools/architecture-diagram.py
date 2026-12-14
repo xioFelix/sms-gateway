@@ -20,8 +20,8 @@ TEXT = {
                   "Panel: battery, uptime, device name", "Local status bridge for the widget"],
         "scr_t": "Scriptable",
         "scr": ["SmsF-网关小组件 — widget + animated dashboard", "SmsF发短信 — send SMS from any SIM",
-                "SmsF-初始化密钥 — store keys in the Keychain"],
-        "kc_t": "iOS Keychain", "kc": "SM4 key",
+                "SmsF-初始化密钥 — address + key → Keychain"],
+        "kc_t": "iOS Keychain", "kc": "gateway address, SM4 key",
         "bark_app_t": "Bark app", "bark_app": "incoming SMS as push",
         "smsf_t": "SmsForwarder · HTTP :5000",
         "smsf": ["Every request SM4-encrypted", "Query battery / device info", "Send SMS · forward incoming SMS"],
@@ -42,8 +42,8 @@ TEXT = {
         "surge_t": "Surge · smsf_gateway.js",
         "surge": ["每 10 分钟检查一次网关", "掉线报警一次，恢复时再通知", "面板：电量、可用率、设备名", "给小组件提供本机状态桥"],
         "scr_t": "Scriptable",
-        "scr": ["SmsF-网关小组件 —— 小组件 + 动画详情页", "SmsF发短信 —— 用任意一张卡发短信", "SmsF-初始化密钥 —— 把密钥存进钥匙串"],
-        "kc_t": "iOS 钥匙串", "kc": "SM4 密钥",
+        "scr": ["SmsF-网关小组件 —— 小组件 + 动画详情页", "SmsF发短信 —— 用任意一张卡发短信", "SmsF-初始化密钥 —— 把地址和密钥存进钥匙串"],
+        "kc_t": "iOS 钥匙串", "kc": "网关地址、SM4 密钥",
         "bark_app_t": "Bark App", "bark_app": "收到的短信以推送显示",
         "smsf_t": "SmsForwarder · HTTP :5000",
         "smsf": ["每个请求都经 SM4 加密", "查电量 / 设备信息", "发短信 · 转发收到的短信"],
@@ -152,8 +152,8 @@ def build(L):
     # legend
     y = 668
     s.append(f'<line x1="40" y1="{y}" x2="80" y2="{y}" class="req"/>' + t(90, y + 4, T["leg1"], "s"))
-    s.append(f'<line x1="330" y1="{y}" x2="370" y2="{y}" class="sms"/>' + t(380, y + 4, T["leg2"], "s"))
-    s.append(f'<line x1="560" y1="{y}" x2="600" y2="{y}" class="loc"/>' + t(610, y + 4, T["leg3"], "s"))
+    s.append(f'<line x1="400" y1="{y}" x2="440" y2="{y}" class="sms"/>' + t(450, y + 4, T["leg2"], "s"))
+    s.append(f'<line x1="620" y1="{y}" x2="660" y2="{y}" class="loc"/>' + t(670, y + 4, T["leg3"], "s"))
     s.append("</svg>")
     return "".join(s)
 

@@ -20,22 +20,29 @@ Only receiving SMS? Bark is all you need on the iPhone — skip Surge and Script
 1. **Network:** with Tailscale (recommended), turn on Surge's built-in Tailscale and log in to the same
    tailnet as the gateway. Another VPN or home Wi-Fi only: skip this, see [setups.md](setups.md).
 2. **Script:** run `tools/deploy.sh ios` on a Mac, or copy `smsf_gateway.js` into Surge's iCloud folder.
-3. **Addresses:** at the top of `smsf_gateway.js`, check
-   - `CONFIG.server` = `http://<gateway address>:5000` — its Tailscale, VPN or LAN address
-   - `CONFIG.probeUrl` = something always reachable on the same network, used to tell "iPhone offline" from
-     "gateway down": another tailnet machine, or your router when you use home Wi-Fi only
-4. **Profile:** copy the lines from `iphone/surge/smsf-gateway.conf` into your Surge profile and replace
-   `YOUR_SM4_KEY` with the gateway's key. The key goes **only** on the heartbeat line; the other lines reuse it.
+3. **Profile:** copy the lines from `iphone/surge/smsf-gateway.conf` into your Surge profile. Your own
+   settings go **only** on the heartbeat line; the script remembers them and the other lines reuse them.
+   Nothing personal is ever written into the script file, so updates can simply overwrite it.
+
+   ```
+   argument=action=check&server=YOUR_GATEWAY&sm4Key=YOUR_SM4_KEY&probe=YOUR_PROBE
+   ```
+
+   | Placeholder | Replace with |
+   |---|---|
+   | `YOUR_GATEWAY` | `http://<gateway address>:5000` — its Tailscale, VPN or LAN address |
+   | `YOUR_SM4_KEY` | the SM4 key from SmsForwarder |
+   | `YOUR_PROBE` | something always reachable on the same network, used to tell "iPhone offline" from "gateway down": another tailnet machine, or your router when you use home Wi-Fi only. Optional — without it, only "iPhone has no internet at all" is recognised |
 
 | Line in the profile | Type | What it does |
 |---|---|---|
 | 短信网关-心跳 | cron, every 10 min | Checks the gateway, sends alerts. Carries the key |
 | 短信网关-手动检查 | manual | Checks now and always notifies, with 24 h stats |
 | 短信网关-面板数据 + `[Panel]` | panel, every 10 min | Panel: device name, battery, uptime |
-| 短信网关-状态桥 | http-request | Answers the widget at `http://smsf-bridge…/status` — on the iPhone itself, nothing leaves the phone |
+| 短信网关-状态桥 | http-request | Answers the widget at `http://smsf-bridge.example.com/status`. Surge intercepts this address on the iPhone, so it does not need to exist and nothing leaves the phone |
 | 短信网关-保号 (commented out) | cron, monthly | Optional keep-alive SMS for SIMs that expire without use |
 
-5. Run **短信网关-手动检查** once. You should get a notification with battery level and statistics.
+4. Run **短信网关-手动检查** once. You should get a notification with battery level and statistics.
 
 **When Surge alerts you:**
 - **Offline:** the gateway has failed for 15 minutes in a row. You get one alert, then one when it is back.
@@ -47,11 +54,15 @@ Only receiving SMS? Bark is all you need on the iPhone — skip Surge and Script
 ## Scriptable
 
 1. Copy the three scripts into Scriptable's iCloud folder (`tools/deploy.sh ios` does it). Keep the file names.
-2. In `SmsF发短信.js`, check `CONFIG.server` (same address as in Surge) and `CONFIG.mode` = `"sm4"`.
-3. Run **SmsF-初始化密钥** and paste the SM4 key. It is stored in the iOS Keychain, not in the script.
-4. Run **SmsF发短信** to test: pick a SIM → number (remembers the last one) → text (prefilled from the clipboard).
+2. Run **SmsF-初始化密钥** and set:
+   - **网关地址** — the same `http://<gateway address>:5000` as in Surge
+   - **SM4 密钥** — the same key as in Surge
+   - **状态桥地址** — only if you changed `smsf-bridge.example.com` in the Surge profile
+
+   Everything is stored in the iOS Keychain, not in the scripts. `CONFIG.mode` in `SmsF发短信.js` must be `"sm4"`.
+3. Run **SmsF发短信** to test: pick a SIM → number (remembers the last one) → text (prefilled from the clipboard).
    It also works from Shortcuts with the parameter `{"sim": 1, "to": "10086", "text": "…"}`.
-5. Add the widget: long-press the home screen → Scriptable → any size → *Script* = `SmsF-网关小组件`,
+4. Add the widget: long-press the home screen → Scriptable → any size → *Script* = `SmsF-网关小组件`,
    *When Interacting* = *Run Script*. Lock-screen sizes work too.
 
 The widget title is the **device name** set in SmsForwarder. To override it, set `DEVICE_NAME` at the top of the widget script.

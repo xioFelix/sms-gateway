@@ -64,7 +64,7 @@ All images are generated from mock data by `tools/screenshots.py`, so they conta
 ```
 android/service.d/   smsf-fw.sh (firewall), smsf-watchdog.sh (watchdog)   → /data/adb/service.d/ on the gateway
 iphone/surge/        smsf_gateway.js + smsf-gateway.conf (lines to add to your Surge profile)
-iphone/scriptable/   SmsF-网关小组件 (widget), SmsF发短信 (send), SmsF-初始化密钥 (store keys)
+iphone/scriptable/   SmsF-网关小组件 (widget), SmsF发短信 (send), SmsF-初始化密钥 (addresses + keys)
 computer/            sf_send.py — send a test SMS from a terminal
 tools/               deploy.sh, lint.sh, test.sh, check-secrets.sh, screenshots.py, architecture-diagram.py
 tests/               unit, shell and headless-browser tests
@@ -88,7 +88,8 @@ Read [CHANGELOG.md](CHANGELOG.md) first: entries marked **Action required** need
 
 Whoever can reach the gateway's API can send SMS from your numbers and read your verification codes.
 So every request is SM4-encrypted, the firewall lets only Tailscale (or what you allow) reach the API, and
-**no key is stored in this repo**: keys live in your Surge profile and the iOS Keychain. A pre-commit hook and CI block
+**no key or personal address is stored in this repo**: gateway address, keys and probe live in your Surge
+profile and the iOS Keychain. A pre-commit hook and CI block
 anything that looks like a key, token or phone number. Full details: [SECURITY.md](SECURITY.md).
 
 ## Development

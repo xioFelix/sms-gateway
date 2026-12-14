@@ -15,6 +15,7 @@
 ```bash
 git config core.hooksPath tools/hooks   # 每次提交前扫描密钥
 git config core.quotepath false         # 正常显示中文文件名
+printf '%s\n' your-domain.com 100.x.y.z >> .git/secret-patterns   # 你自己的域名和地址；扫描会拦截它们
 ```
 
 UI 测试和截图另需（可选）：`pip install playwright pillow && python3 -m playwright install chromium`。
@@ -49,7 +50,7 @@ BREAKING CHANGE: add &sm4Key=... to the heartbeat line in the Surge profile.
 
 ## 版本号
 
-- **脚本**在文件开头写自己的版本（`smsf_gateway.js v2.4`、`SmsF-网关小组件.js v3.2`）。
+- **脚本**在文件开头写自己的版本（`smsf_gateway.js v2.5`、`SmsF-网关小组件.js v3.2`）。
   能看到的改动升次版本号；状态桥数据格式变了升主版本号。
 - **发布**用日期标签：`vYYYY.MM.DD`，同一天再发布就加 `.1`、`.2`……
 - `deployed/ios` 和 `deployed/android` 由 `deploy.sh` 移动，不要手动改。

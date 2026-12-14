@@ -15,6 +15,7 @@
 ```bash
 git config core.hooksPath tools/hooks   # secret scan before every commit
 git config core.quotepath false         # readable Chinese file names
+printf '%s\n' your-domain.com 100.x.y.z >> .git/secret-patterns   # your own values; the scan blocks them
 ```
 
 Optional, for UI tests and screenshots: `pip install playwright pillow && python3 -m playwright install chromium`.
@@ -49,7 +50,7 @@ BREAKING CHANGE: add &sm4Key=... to the heartbeat line in the Surge profile.
 
 ## Versions
 
-- **Scripts** have their own version in the header (`smsf_gateway.js v2.4`, `SmsF-网关小组件.js v3.2`).
+- **Scripts** have their own version in the header (`smsf_gateway.js v2.5`, `SmsF-网关小组件.js v3.2`).
   Bump the minor version for visible changes, the major version when the status-bridge format changes.
 - **Releases** are date tags: `vYYYY.MM.DD`, then `.1`, `.2` … for more on the same day.
 - `deployed/ios` and `deployed/android` are moved by `deploy.sh`. Do not move them by hand.

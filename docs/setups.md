@@ -45,8 +45,8 @@ Any VPN that gives the iPhone a route to the gateway works.
    ALLOW_IFACES="lo tun0"
    ```
 3. Apply it: `su -c 'sh /data/adb/service.d/smsf-fw.sh now'`.
-4. On the iPhone, set `CONFIG.server` in `smsf_gateway.js` and `SmsF发短信.js` to `http://<gateway VPN address>:5000`,
-   and `CONFIG.probeUrl` to another machine on the same VPN.
+4. On the iPhone, use `http://<gateway VPN address>:5000` as the gateway address — `&server=` on Surge's heartbeat
+   line and **网关地址** in SmsF-初始化密钥 — and another machine on the same VPN as `&probe=`.
 
 > The official Tailscale Android app also belongs here: it uses the VPN slot (so it cannot run next to
 > sing-box or another VPN app) and traffic arrives on its tun interface, not `lo`.
@@ -64,8 +64,9 @@ The iPhone reaches the gateway only when both are on the same Wi-Fi. Incoming SM
    ```
    Apply: `su -c 'sh /data/adb/service.d/smsf-fw.sh now'`. Every other device on the Wi-Fi is now blocked.
 3. **iPhone:**
-   - `CONFIG.server` in `smsf_gateway.js` and `SmsF发短信.js` → `http://<gateway LAN address>:5000`
-   - `CONFIG.probeUrl` in `smsf_gateway.js` → your router, e.g. `http://192.168.1.1/`.
+   - Gateway address → `http://<gateway LAN address>:5000` (`&server=` on Surge's heartbeat line, and **网关地址**
+     in SmsF-初始化密钥)
+   - `&probe=` → your router, e.g. `http://192.168.1.1/`.
      Away from home the router is unreachable too, so the check is classified as 未连通 (iPhone side) and
      you get **no false "offline" alerts**. If another network you use has a router at the same address,
      pick something that only exists at home (a NAS, a printer) instead.

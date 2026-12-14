@@ -33,7 +33,7 @@ sequenceDiagram
   GW->>SF: POST /config/query（每 6 小时：设备名、SIM 备注、版本）
   GW->>GW: 保存状态、26 小时历史、失败记录
   GW-->>Cron: 只在状态变化时通知
-  W->>GW: GET http://smsf-bridge…/status（在 Surge 内部应答）
+  W->>GW: GET http://smsf-bridge.example.com/status（在 Surge 内部应答）
   GW-->>W: 精简 JSON，不含密钥和手机号
 ```
 
@@ -70,7 +70,8 @@ sequenceDiagram
 
 ## 状态桥接口
 
-`GET http://smsf-bridge.<你的域名>/status`，由 iPhone 上的 Surge 应答。带 `?force=1` 会先检查一次。
+`GET http://smsf-bridge.example.com/status`，由 iPhone 上的 Surge 拦截并应答，所以这个主机名不需要真实存在。
+如果在 Surge 配置里改了它，要在 SmsF-初始化密钥 里把 **状态桥地址** 设成一样的。带 `?force=1` 会先检查一次。
 
 ```jsonc
 {
@@ -99,7 +100,9 @@ sequenceDiagram
 | Surge `$persistentStore` | `smsf_gw_status` | 状态、历史、失败记录 |
 | | `smsf_gw_status_checking` | 检查锁 |
 | | `smsf_secret_sm4Key`、`smsf_secret_signKey` | 从心跳行 argument 记下的密钥 |
-| iOS 钥匙串 | `smsf_sm4_key`、`smsf_sign_key` | SmsF发短信 用的密钥 |
+| | `smsf_setting_server`、`smsf_setting_probe` | 从心跳行 argument 记下的网关地址和探测地址 |
+| iOS 钥匙串 | `smsf_server`、`smsf_bridge` | SmsF发短信 用的网关地址、小组件用的状态桥地址 |
+| | `smsf_sm4_key`、`smsf_sign_key` | SmsF发短信 用的密钥 |
 | | `smsf_last` | 上次用的卡和号码 |
 | Scriptable 文档目录 | `smsf_widget_cache.json` | 上一次状态桥数据（离线时使用） |
 | 网关 | `/data/adb/smsf-watchdog/` | 看门狗日志和 pid |

@@ -20,22 +20,28 @@ iPhone 上的三个 App 各管一件事：
 1. **网络：** 用 Tailscale（推荐）时，打开 Surge 内置的 Tailscale，登录和网关同一个 tailnet。
    用其他 VPN 或只在家里 Wi-Fi 用：跳过这一步，见 [setups.zh-CN.md](setups.zh-CN.md)。
 2. **脚本：** 在 Mac 上运行 `tools/deploy.sh ios`，或者把 `smsf_gateway.js` 复制到 Surge 的 iCloud 文件夹。
-3. **地址：** 检查 `smsf_gateway.js` 开头的
-   - `CONFIG.server` = `http://<网关地址>:5000`，填它的 Tailscale、VPN 或局域网地址
-   - `CONFIG.probeUrl` = 同一网络里一直能访问到的东西，用来区分「iPhone 没联网」和「网关挂了」：
-     tailnet 上的另一台机器；只在家里 Wi-Fi 用时填路由器
-4. **配置：** 把 `iphone/surge/smsf-gateway.conf` 里的几行复制到你的 Surge 配置，把 `YOUR_SM4_KEY`
-   换成网关的密钥。密钥**只**填在心跳那一行，其他几行会共用它。
+3. **配置：** 把 `iphone/surge/smsf-gateway.conf` 里的几行复制到你的 Surge 配置。个人设置**只**填在心跳那一行，
+   脚本会记住它们，其他几行自动共用。脚本文件里不写任何个人设置，所以更新时直接覆盖就行。
+
+   ```
+   argument=action=check&server=YOUR_GATEWAY&sm4Key=YOUR_SM4_KEY&probe=YOUR_PROBE
+   ```
+
+   | 占位符 | 换成 |
+   |---|---|
+   | `YOUR_GATEWAY` | `http://<网关地址>:5000`，填它的 Tailscale、VPN 或局域网地址 |
+   | `YOUR_SM4_KEY` | SmsForwarder 里的 SM4 密钥 |
+   | `YOUR_PROBE` | 同一网络里一直能访问到的东西，用来区分「iPhone 没联网」和「网关挂了」：tailnet 上的另一台机器；只在家里 Wi-Fi 用时填路由器。可以不填，不填时只能识别「iPhone 完全没网」 |
 
 | 配置里的行 | 类型 | 作用 |
 |---|---|---|
 | 短信网关-心跳 | 定时，每 10 分钟 | 检查网关、发提醒。密钥填在这一行 |
 | 短信网关-手动检查 | 手动 | 立即检查，并且一定发通知，附 24 小时统计 |
 | 短信网关-面板数据 + `[Panel]` | 面板，每 10 分钟 | 面板：设备名、电量、可用率 |
-| 短信网关-状态桥 | http-request | 在 `http://smsf-bridge…/status` 应答小组件，在 iPhone 本机完成，数据不出手机 |
+| 短信网关-状态桥 | http-request | 在 `http://smsf-bridge.example.com/status` 应答小组件。Surge 在 iPhone 本机拦截这个地址，所以它不需要真实存在，数据也不出手机 |
 | 短信网关-保号（已注释） | 定时，每月 | 可选：给长时间不用会停机的卡发保号短信 |
 
-5. 运行一次 **短信网关-手动检查**，应该会收到一条带电量和统计的通知。
+4. 运行一次 **短信网关-手动检查**，应该会收到一条带电量和统计的通知。
 
 **Surge 什么时候提醒你：**
 - **离线：** 网关连续 15 分钟失败。只提醒一次，恢复时再通知一次。
@@ -47,11 +53,15 @@ iPhone 上的三个 App 各管一件事：
 ## Scriptable
 
 1. 把三个脚本复制到 Scriptable 的 iCloud 文件夹（`tools/deploy.sh ios` 会做这件事），文件名不要改。
-2. 检查 `SmsF发短信.js` 里的 `CONFIG.server`（和 Surge 用同一个地址），以及 `CONFIG.mode` = `"sm4"`。
-3. 运行 **SmsF-初始化密钥**，粘贴 SM4 密钥。密钥存在 iOS 钥匙串里，不在脚本里。
-4. 运行 **SmsF发短信** 试一下：选卡 → 号码（会记住上一次）→ 内容（默认填剪贴板）。
+2. 运行 **SmsF-初始化密钥**，设置：
+   - **网关地址**：和 Surge 里一样的 `http://<网关地址>:5000`
+   - **SM4 密钥**：和 Surge 里一样的密钥
+   - **状态桥地址**：只有在 Surge 配置里改了 `smsf-bridge.example.com` 时才需要设置
+
+   这些都存在 iOS 钥匙串里，不在脚本里。`SmsF发短信.js` 里的 `CONFIG.mode` 要是 `"sm4"`。
+3. 运行 **SmsF发短信** 试一下：选卡 → 号码（会记住上一次）→ 内容（默认填剪贴板）。
    也可以在快捷指令里调用，参数为 `{"sim": 1, "to": "10086", "text": "…"}`。
-5. 添加小组件：长按桌面 → Scriptable → 任意尺寸 → *Script* 选 `SmsF-网关小组件`，
+4. 添加小组件：长按桌面 → Scriptable → 任意尺寸 → *Script* 选 `SmsF-网关小组件`，
    *When Interacting* 选 *Run Script*。锁屏尺寸也可以。
 
 小组件的标题是 SmsForwarder 里设置的**设备名称**。想换成别的，就在小组件脚本开头设置 `DEVICE_NAME`。

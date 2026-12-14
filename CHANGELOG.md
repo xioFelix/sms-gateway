@@ -7,6 +7,24 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Releases are d
 
 ## [Unreleased]
 
+## [2026.12.15] - 2026-12-15
+
+### Changed
+- **Monitor v2.5 — Action required:** the gateway and probe addresses are no longer in `smsf_gateway.js`.
+  Add them to the `短信网关-心跳` line in your Surge profile:
+  `argument=action=check&server=http://<gateway>:5000&sm4Key=<key>&probe=<probe URL>`.
+  Without `&probe=` the script falls back to Apple's connectivity check.
+- **SmsF发短信 / SmsF-初始化密钥 — Action required:** the gateway address moved to the iOS Keychain. Run
+  SmsF-初始化密钥 and set **网关地址**.
+- **Widget — Action required if you use your own bridge host:** the default bridge is now
+  `http://smsf-bridge.example.com/status` (Surge intercepts it, the host does not need to exist). Either use the
+  new `短信网关-状态桥` line from `iphone/surge/smsf-gateway.conf`, or set **状态桥地址** in SmsF-初始化密钥 to your host.
+
+### Security
+- No personal address or domain in the code or the git history any more (history rewritten).
+- The secret scan blocks Tailscale addresses (`100.64/10`) and anything listed in the local, never-committed
+  `.git/secret-patterns`.
+
 ## [2026.12.14.4] - 2026-12-14
 
 ### Fixed
@@ -72,7 +90,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Releases are d
   `&sm4Key=<32 hex>` to the `短信网关-心跳` line in your Surge profile.
 - **Widget v3:** title shows the device name from SmsForwarder; dashboard changes animate with springs.
 
-[Unreleased]: ../../compare/v2026.12.14.4...HEAD
+[Unreleased]: ../../compare/v2026.12.15...HEAD
+[2026.12.15]: ../../compare/v2026.12.14.4...v2026.12.15
 [2026.12.14.4]: ../../compare/v2026.12.14.3...v2026.12.14.4
 [2026.12.14.3]: ../../compare/v2026.12.14.2...v2026.12.14.3
 [2026.12.14.2]: ../../compare/v2026.12.14.1...v2026.12.14.2

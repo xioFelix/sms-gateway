@@ -43,8 +43,8 @@ Tailscale XIO 跑在 userspace 模式，tailnet 的流量经 `lo` 到达 SmsForw
    ALLOW_IFACES="lo tun0"
    ```
 3. 应用：`su -c 'sh /data/adb/service.d/smsf-fw.sh now'`。
-4. 在 iPhone 上，把 `smsf_gateway.js` 和 `SmsF发短信.js` 里的 `CONFIG.server` 改成 `http://<网关的 VPN 地址>:5000`，
-   `CONFIG.probeUrl` 改成同一个 VPN 里的另一台机器。
+4. 在 iPhone 上，网关地址填 `http://<网关的 VPN 地址>:5000`（Surge 心跳行的 `&server=`，以及 SmsF-初始化密钥 里的
+   **网关地址**），`&probe=` 填同一个 VPN 里的另一台机器。
 
 > 官方 Tailscale 安卓 App 也属于这一类：它占用 VPN 位置（所以不能和 sing-box 等 VPN App 同时用），
 > 流量从它的 tun 网卡进来，而不是 `lo`。
@@ -62,8 +62,8 @@ Tailscale XIO 跑在 userspace 模式，tailnet 的流量经 `lo` 到达 SmsForw
    ```
    应用：`su -c 'sh /data/adb/service.d/smsf-fw.sh now'`。之后 Wi-Fi 上的其他设备都访问不了。
 3. **iPhone：**
-   - `smsf_gateway.js` 和 `SmsF发短信.js` 里的 `CONFIG.server` → `http://<网关的局域网地址>:5000`
-   - `smsf_gateway.js` 里的 `CONFIG.probeUrl` → 你的路由器，例如 `http://192.168.1.1/`。
+   - 网关地址 → `http://<网关的局域网地址>:5000`（Surge 心跳行的 `&server=`，以及 SmsF-初始化密钥 里的 **网关地址**）
+   - `&probe=` → 你的路由器，例如 `http://192.168.1.1/`。
      不在家时路由器也连不上，检查结果会被归为「未连通」（iPhone 这边的问题），**不会误报「离线」**。
      如果你常去的其他网络里路由器也是这个地址，就改用只有家里才有的设备（NAS、打印机等）。
    - 不需要 Surge 的 Tailscale。
