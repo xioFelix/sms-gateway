@@ -60,7 +60,9 @@ for f in files:
     p = pathlib.Path(f)
     if not p.name.endswith(".zh-CN.md") and not p.with_name(p.stem + ".zh-CN.md").exists(): bad.append(f"missing Chinese pair for {f}")
     if p.name.endswith(".zh-CN.md") and not p.with_name(p.name.replace(".zh-CN.md", ".md")).exists(): bad.append(f"missing English pair for {f}")
-    for link in re.findall(r"\]\(([^)#\s]+)(?:#[^)]*)?\)", p.read_text(encoding="utf-8")):
+    text = p.read_text(encoding="utf-8")
+    links = re.findall(r"\]\(([^)#\s]+)(?:#[^)]*)?\)", text) + re.findall(r'(?:src|srcset)="([^"#\s]+)"', text)
+    for link in links:
         if re.match(r"[a-z]+:", link) or link.startswith("../../"): continue
         if not (p.parent / link).exists(): bad.append(f"{f}: broken link {link}")
 for b in bad: print("  ✗", b)
