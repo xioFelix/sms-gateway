@@ -17,3 +17,5 @@ previews/
 *.log
 .DS_Store
 __pycache__/
+tests/ui/.out/
+*.whl
