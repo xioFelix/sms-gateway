@@ -113,5 +113,12 @@ Conventions and release process: [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 
-Private, personal project. All rights reserved. Surge, Scriptable, SmsForwarder, Tailscale, Bark and
-Magisk are third-party software under their own licenses.
+[xioFelix](https://github.com/xioFelix) licenses this project under the
+[PolyForm Noncommercial License 1.0.0](LICENSE).
+
+You may use, modify, and distribute the software for noncommercial purposes under the license.
+Commercial use requires separate permission. When distributing any part of the software, including
+modified versions, give recipients the license text or its official URL and the full attribution
+in [NOTICE](NOTICE), including the original author's name, copyright notice, and project URL.
+
+Surge, Scriptable, SmsForwarder, Tailscale, Bark, and Magisk remain under their own licenses.

@@ -109,5 +109,10 @@ python3 tools/screenshots.py       # 重新生成 docs/images（先运行 node t
 
 ## 许可
 
-私有的个人项目，保留所有权利。Surge、Scriptable、SmsForwarder、Tailscale、Bark、Magisk 是第三方软件，
-遵循各自的许可协议。
+本项目采用 [PolyForm Noncommercial License 1.0.0](LICENSE)。原作者为 [xioFelix](https://github.com/xioFelix)。
+
+允许按许可条款进行非商业使用、修改和分发。商业用途须另行取得授权。
+分发全部或部分代码（包括修改版）时，须向接收者提供许可证全文或其官方链接，并保留
+[NOTICE](NOTICE) 中的原作者署名、版权声明和项目链接。
+
+Surge、Scriptable、SmsForwarder、Tailscale、Bark 和 Magisk 均遵循各自的许可协议。
