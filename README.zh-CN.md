@@ -1,0 +1,97 @@
+# sms-gateway
+
+[English](README.md) | **简体中文**
+
+把一台闲置的、已 root 的安卓手机变成短信网关，在 iPhone 上查看状态、收发短信。
+
+- **收短信：** 网关上的卡收到的每一条短信，都会推送到 iPhone。
+- **发短信：** 在 iPhone 上选一张网关上的卡发短信。
+- **监控：** 小组件显示电量、可用率和失败记录；网关掉线时只提醒一次。
+- **自动修复：** Tailscale 或 SmsForwarder 卡住时，网关会自己重启它们。
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/widgets-dark.png">
+  <img src="docs/images/widgets-light.png" alt="设备状态小组件：小、中、大号和锁屏" width="640">
+</picture>
+
+## 整体结构
+
+<img src="docs/images/architecture.zh-CN.svg" alt="架构：iPhone（Surge、Scriptable）经 Tailscale 访问安卓网关（SmsForwarder）；收到的短信经 Bark 推送到 iPhone" width="100%">
+
+1. iPhone 上的 **Surge** 每 10 分钟向网关查一次状态，出问题时提醒你。
+2. **Scriptable** 通过网关发短信。
+3. **小组件**从同一台 iPhone 上的 Surge 读取状态，所以不需要密钥。
+4. **SmsForwarder** 把收到的每条短信经 **Bark** 推送到 iPhone。
+
+设备之间的所有通信都走 **Tailscale**，并且再加一层 **SM4 加密**。网关的端口只对 Tailscale 开放。
+详细说明：[docs/architecture.zh-CN.md](docs/architecture.zh-CN.md)。
+
+## 各设备上运行什么
+
+| 设备 | 软件 | 仓库里的文件 | 作用 | 配置指南 |
+|---|---|---|---|---|
+| **安卓网关** | Magisk、Tailscale 模块、SmsForwarder | `android/service.d/` | 插着 SIM 卡，提供短信接口，转发收到的短信，防火墙，看门狗 | [docs/android.zh-CN.md](docs/android.zh-CN.md) |
+| **iPhone** | Surge、Scriptable、Bark | `iphone/surge/`、`iphone/scriptable/` | 监控、提醒、小组件、发短信、收推送 | [docs/iphone.zh-CN.md](docs/iphone.zh-CN.md) |
+| **电脑**（可选） | git、Node、adb | `tools/`、`computer/` | 把更新部署到两台手机，跑测试 | [CONTRIBUTING.zh-CN.md](CONTRIBUTING.zh-CN.md) |
+
+**配置顺序：** 先安卓网关，再 iPhone，最后检查能不能用（每份指南最后都有检查清单）。
+
+## 截图
+
+所有图片都由 `tools/screenshots.py` 用模拟数据生成，不含任何真实号码、密钥或地址。
+
+| 小组件状态：在线、离线、iPhone 没连上 tailnet、密钥错误 | 详情页（点开小组件） |
+|---|---|
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/widget-states-dark.png"><img src="docs/images/widget-states-light.png" alt="小组件状态" width="420"></picture> | <img src="docs/images/dashboard.png" alt="详情页浅色和深色" width="380"> |
+
+| 数据变化时的弹簧动画 | 在图上拖动查看任意时刻 |
+|---|---|
+| <img src="docs/images/dashboard-animation.gif" alt="数据变化时的弹簧动画" width="300"> | <img src="docs/images/dashboard-scrub.gif" alt="在电量图上拖动" width="300"> |
+
+## 目录结构
+
+```
+android/service.d/   smsf-fw.sh（防火墙）、smsf-watchdog.sh（看门狗）     → 装到网关的 /data/adb/service.d/
+iphone/surge/        smsf_gateway.js + smsf-gateway.conf（要加进 Surge 配置的几行）
+iphone/scriptable/   SmsF-网关小组件（小组件）、SmsF发短信（发短信）、SmsF-初始化密钥（保存密钥）
+computer/            sf_send.py —— 在终端里发一条测试短信
+tools/               deploy.sh、lint.sh、test.sh、check-secrets.sh、screenshots.py、architecture-diagram.py
+tests/               单元测试、shell 测试、无头浏览器测试
+docs/                架构、各设备指南、图片
+```
+
+Scriptable 的文件名保持中文：Scriptable 把文件名当作脚本名，小组件也是按名字打开 `SmsF发短信` 的。
+
+## 更新
+
+```bash
+git pull
+tools/deploy.sh status     # 看每台设备上哪些文件过时了
+tools/deploy.sh ios        # Mac：复制到 Surge / Scriptable 的 iCloud 文件夹
+tools/deploy.sh android    # 网关用 USB 连电脑：以 root 安装脚本，重启看门狗
+```
+
+更新前先看 [CHANGELOG.zh-CN.md](CHANGELOG.zh-CN.md)：标了 **需要手动操作** 的条目要手动做一步。
+
+## 安全（一段话）
+
+能访问网关接口的人，就能用你的号码发短信、看到你的验证码。所以接口只能经 Tailscale 访问，每个请求都经 SM4 加密，
+而且**仓库里不存任何密钥**：密钥只在你的 Surge 配置和 iOS 钥匙串里。提交前钩子和 CI 会拦截任何像密钥、token
+或手机号的内容。详见 [SECURITY.zh-CN.md](SECURITY.zh-CN.md)。
+
+## 开发
+
+```bash
+git config core.hooksPath tools/hooks && git config core.quotepath false   # 每次 clone 后执行一次
+tools/lint.sh                      # 语法、ShellCheck、换行符、文档、密钥
+tools/test.sh                      # 加密、网关监控、防火墙、看门狗
+tools/test.sh --ui                 # 用无头 Chromium 检查小组件和详情页排版
+python3 tools/screenshots.py       # 重新生成 docs/images（先运行 node tests/ui/build-pages.js）
+```
+
+规范和发布流程：[CONTRIBUTING.zh-CN.md](CONTRIBUTING.zh-CN.md)。
+
+## 许可
+
+私有的个人项目，保留所有权利。Surge、Scriptable、SmsForwarder、Tailscale、Bark、Magisk 是第三方软件，
+遵循各自的许可协议。
