@@ -12,7 +12,12 @@
 
 // 标题显示的设备名：留空就自动用 SmsForwarder「通用设置 → 设备名称」，那里也没填则显示「网关设备」
 const DEVICE_NAME = "";
-const BRIDGE = "http://smsf-bridge.example.com/status";
+// 状态桥地址：Surge 在本机拦截它，不需要真实存在。和 Surge 配置里「短信网关-状态桥」的 pattern 保持一致；
+// 改了的话在「SmsF-初始化密钥」里设置「状态桥地址」（存进钥匙串），不要改这里
+const BRIDGE = (() => {
+  try { if (typeof Keychain !== "undefined" && Keychain.contains("smsf_bridge")) return Keychain.get("smsf_bridge"); } catch (e) {}
+  return "http://smsf-bridge.example.com/status";
+})();
 const SEND_SCRIPT = "SmsF发短信";
 const STALE_MIN = 30;
 

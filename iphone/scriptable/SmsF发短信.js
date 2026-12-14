@@ -1,14 +1,14 @@
 // SmsForwarder 远程发短信 —— Scriptable 脚本（iPhone）
 // 支持服务端「安全措施」= SM4加密 或 校验签名，两种模式在 CONFIG.mode 里切换
 // 用法：
-//   1. 先运行「SmsF-初始化密钥」把密钥存进钥匙串；CONFIG 里只需确认地址和模式
+//   1. 先运行「SmsF-初始化密钥」设置网关地址和密钥（都存进钥匙串）；CONFIG 里只需确认模式
 //   2. 直接在 Scriptable 里运行：选卡槽 → 号码（默认上次）→ 内容（默认剪贴板）
 //   3. 也可以在快捷指令里用「Run Script」调用，并传入参数：
 //        {"sim": 1, "to": "10086", "text": "CXLL"}
 //      参数齐全时不弹框，直接发送
 
 const CONFIG = {
-  server: "http://100.x.y.z:5000", // 安卓手机的 Tailscale IP + 端口
+  server: "",                          // 网关地址：在「SmsF-初始化密钥」里设置（存进钥匙串），这里留空
   mode: "sm4",                         // "sm4" 或 "sign"，必须和服务端「安全措施」一致
   // 密钥优先从钥匙串读取（运行「SmsF-初始化密钥」设置）；钥匙串里没有时才用这里的值
   sm4Key: "",
@@ -21,6 +21,7 @@ function fromKeychain(name, fallback) {
   try { if (Keychain.contains(name)) return Keychain.get(name); } catch (e) {}
   return fallback;
 }
+CONFIG.server = String(fromKeychain("smsf_server", CONFIG.server) || "").replace(/\/+$/, "");
 CONFIG.sm4Key = fromKeychain("smsf_sm4_key", CONFIG.sm4Key);
 CONFIG.signKey = fromKeychain("smsf_sign_key", CONFIG.signKey);
 
@@ -250,6 +251,7 @@ async function send(job) {
 }
 
 async function main() {
+  if (!/^https?:\/\/\S+$/.test(CONFIG.server)) return "❌ 未设置网关地址：先运行「SmsF-初始化密钥」";
   const need = CONFIG.mode === "sign" ? CONFIG.signKey : CONFIG.sm4Key;
   if (!need) return "❌ 未设置密钥：先运行「SmsF-初始化密钥」";
   let p = args.shortcutParameter;

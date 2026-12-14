@@ -1,5 +1,6 @@
 /**
- * 短信网关（SmsForwarder）—— Surge 脚本 v2.4
+ * 短信网关（SmsForwarder）—— Surge 脚本 v2.5
+ *   v2.5：网关地址、探测地址也改从 argument 读取（server=...、probe=...），脚本里不再有任何个人地址
  *   v2.4：可用率按 10 分钟时段统计（连续点「立即检查」不会刷高可用率）；30 秒内重复的强制检查直接返回上次结果；
  *         每小时数据带上检查次数和失败原因，详情页可以拖动查看
  *   v2.3：密钥不再写在本文件里，改从 Surge 配置的 argument 读取（sm4Key=...），并记进 $persistentStore；
@@ -9,22 +10,27 @@
  *   action=check     定时心跳：查网关电量，异常/恢复时通知，结果写入 $persistentStore
  *   action=test      手动检查：同 check，但无论结果都通知一次（附最近 24 小时统计）
  *   action=panel     Surge 面板：检查并显示状态
- *   action=bridge    状态桥：拦截 http://smsf-bridge.example.com/status 给 Scriptable 小组件；
+ *   action=bridge    状态桥：拦截 http://smsf-bridge.example.com/status（地址在 Surge 配置的 pattern 里）给 Scriptable 小组件；
  *                    数据超过 bridgeRefreshMin 分钟会先现场检查一次再返回；带 ?force=1 时立即检查
  *                    返回 24 小时电量曲线、每小时可用率和延迟、最近失败原因，供小组件画图
  *   action=keepalive 保号：按 CONFIG.keepalive 列表发短信（默认空列表，不发任何东西）
  *
  * v2 相对 v1：
  *   · 失败先等几秒重试一次（iPhone 刚从休眠醒来时 Tailscale 隧道需要时间重建）
- *   · 同时探测 tailnet 上另一台常开机器，区分「iPhone 这边没连上 Tailscale」和「网关真的挂了」，前者不报警
+ *   · 同时探测另一个地址，区分「iPhone 这边没连上网络 / Tailscale」和「网关真的挂了」，前者不报警
  *   · 按「连续失败多少分钟」报警，而不是按次数；网关侧问题才计入
  *   · 记录最近一天的每次检查（成功/失败类型/延迟），面板和小组件显示可用率，方便定位问题
  *
  * 前置：SmsForwarder「主动控制 · 服务端」打开「远程查电量」
+ *
+ * 个人设置都放在 Surge 配置「短信网关-心跳」那一行的 argument 里，不写进本文件：
+ *   argument=action=check&server=http://网关地址:5000&sm4Key=32位十六进制密钥&probe=http://探测地址/
+ * 第一次运行后记进 $persistentStore，面板、状态桥等其他几行自动共用。
  */
 
 const CONFIG = {
-  server: "http://100.x.y.z:5000",
+  // 网关地址：在 argument 里传 server=http://网关的 Tailscale / VPN / 局域网地址:5000
+  server: "",
   mode: "sm4",                           // 与服务端「安全措施」一致："sm4" 或 "sign"
   // 密钥不要写在这里：在 Surge 配置「短信网关-心跳」那一行的 argument 里加 &sm4Key=你的密钥
   // 第一次运行后会记进 $persistentStore，其他几行（面板、状态桥）自动共用
@@ -32,9 +38,10 @@ const CONFIG = {
   signKey: "",                           // mode=sign 时才用，同样用 argument 传 signKey=...
   timeout: 12,                           // 单次请求超时（秒）
   retryDelay: 4,                         // 第一次失败后等几秒再试一次
-  // tailnet 上另一台常开的机器，用来判断是不是 iPhone 这边没连上 Tailscale。
-  // 返回任何 HTTP 状态码都算通；留空则不探测（所有失败都算网关的）
-  probeUrl: "https://probe.example.com/",
+  // 探测地址：网关连不上时再访问它，判断是不是 iPhone 这边的问题。返回任何 HTTP 状态码都算通。
+  // 在 argument 里传 probe=...，最好是和网关同一网络里一直在线的机器（tailnet 上另一台机器，只用家里 Wi-Fi 时填路由器）。
+  // 没传时用苹果的联网检测地址，只能分辨「iPhone 完全没网」
+  probeUrl: "http://captive.apple.com/hotspot-detect.html",
   alertAfterMin: 15,                     // 网关侧连续失败超过多少分钟才报离线
   lowBattery: 20,                        // 未接电源且电量 ≤ 此值时报警
   highTemp: 45,                          // 电池温度 ≥ 此值（℃）时报警
@@ -63,6 +70,18 @@ function loadSecret(name) {
   return $persistentStore.read(storeKey) || CONFIG[name];
 }
 CONFIG.sm4Key = loadSecret("sm4Key");
+// 地址类设置：同样从 argument 读取并记住（存储键与密钥分开）
+function loadSetting(name, fallback) {
+  const storeKey = "smsf_setting_" + name;
+  const fromArg = parseArgs()[name];
+  if (fromArg) {
+    if ($persistentStore.read(storeKey) !== fromArg) $persistentStore.write(fromArg, storeKey);
+    return fromArg;
+  }
+  return $persistentStore.read(storeKey) || fallback;
+}
+CONFIG.server = loadSetting("server", CONFIG.server).replace(/\/+$/, "");
+CONFIG.probeUrl = loadSetting("probe", CONFIG.probeUrl);
 CONFIG.signKey = loadSecret("signKey");
 // ======================= 工具函数 =======================
 function utf8Encode(str) {
@@ -244,6 +263,7 @@ function fail(kind, msg) { const e = new Error(msg); e.kind = kind; return e; }
 
 function api(path, data, timeout = CONFIG.timeout) {
   return new Promise((resolve, reject) => {
+    if (!/^https?:\/\/\S+$/.test(CONFIG.server)) return reject(fail("config", "没填网关地址"));
     let req;
     try { req = buildBody(data); } catch (e) { return reject(fail("config", "密钥格式不对：" + e.message)); }
     $httpClient.post(
@@ -297,6 +317,7 @@ const KIND_TEXT = { gateway: "网关侧", iphone: "iPhone 侧 Tailscale 未连�
 function reasonText(kind, err) {
   const e = String(err || "");
   if (kind === "iphone") return "iPhone 这边 Tailscale 没连上（另一台机器也连不上）";
+  if (kind === "config" && /没填网关地址/.test(e)) return "Surge 里没填网关地址：在「短信网关-心跳」的 argument 里加 &server=http://网关地址:5000";
   if (kind === "config") {
     if (/十六进制|16 字节|密钥格式/.test(e)) return "Surge 里的 SM4 密钥没填或格式不对：在配置「短信网关-心跳」的 argument 末尾加 &sm4Key=32位十六进制密钥";
     return /解析/.test(e) ? "密钥或安全模式和网关不一致" : e;
