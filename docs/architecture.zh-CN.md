@@ -37,6 +37,12 @@ sequenceDiagram
   GW-->>W: 精简 JSON，不含密钥和手机号
 ```
 
+## 可用率怎么算
+
+检查结果按 **10 分钟时段**（`CONFIG.slotMin`）归并。每个时段只算一次，取时段内最后一次网关侧检查的结果；
+只有 iPhone 没联网的时段不计入。所以面板、小组件、连续点「立即检查」产生的额外检查都不会改变可用率。
+距上次检查不到 30 秒的强制检查（`CONFIG.forceMinGapSec`）根本不会发给网关，状态桥会返回 `"throttled": true`。
+
 ## 故障类型
 
 | 类型 | 含义 | 提醒 |
@@ -75,9 +81,12 @@ sequenceDiagram
     "device": { "name": "OnePlus 15T", "sim1": "主卡", "sim2": "", "sims": [{ "slot": 1, "carrier": "中国移动" }], "version": "3.5.0" }
   },
   "battery":  [[1765700000000, 85, 1]],                                      // [时间, 电量, 是否接电]，24 小时
-  "hours":    [{ "t": 0, "n": 6, "ok": 6, "fail": 0, "iphone": 0, "retry": 0, "ms": 280 }],  // 24 个小时桶
+  "hours":    [{ "t": 0, "n": 6, "ok": 6, "fail": 0, "iphone": 0, "retry": 0, "ms": 280,     // 24 个小时桶；
+                "checks": 9, "why": null }],                     // n/ok/fail/iphone/retry 按 10 分钟时段计，
+                                                                 // checks = 实际检查次数，why = 最后一次失败原因
   "failures": [{ "ts": 0, "kind": "gateway", "reason": "请求超时…" }],      // 最新在前，最多 12 条
-  "generatedAt": 1765700000000
+  "generatedAt": 1765700000000,
+  "throttled": true                                                          // 只在强制检查被跳过时出现
 }
 ```
 

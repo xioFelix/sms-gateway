@@ -55,9 +55,9 @@ All images are generated from mock data by `tools/screenshots.py`, so they conta
 |---|---|
 | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/widget-states-dark.png"><img src="docs/images/widget-states-light.png" alt="Widget states" width="420"></picture> | <img src="docs/images/dashboard.png" alt="Dashboard in light and dark mode" width="380"> |
 
-| Data changes animate with springs | Drag on the chart to read any point |
-|---|---|
-| <img src="docs/images/dashboard-animation.gif" alt="Spring animation when data changes" width="300"> | <img src="docs/images/dashboard-scrub.gif" alt="Dragging across the battery chart" width="300"> |
+| Data changes animate with springs | Drag on the battery chart | Drag on the hourly bars: failures and their reason |
+|---|---|---|
+| <img src="docs/images/dashboard-animation.gif" alt="Spring animation when data changes" width="260"> | <img src="docs/images/dashboard-scrub.gif" alt="Dragging across the battery chart; charging and discharging fills" width="260"> | <img src="docs/images/dashboard-bars.gif" alt="Dragging across the success-rate and latency bars" width="260"> |
 
 ## Repository layout
 

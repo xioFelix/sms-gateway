@@ -49,7 +49,7 @@ BREAKING CHANGE: add &sm4Key=... to the heartbeat line in the Surge profile.
 
 ## Versions
 
-- **Scripts** have their own version in the header (`smsf_gateway.js v2.3`, `SmsF-网关小组件.js v3.1`).
+- **Scripts** have their own version in the header (`smsf_gateway.js v2.4`, `SmsF-网关小组件.js v3.2`).
   Bump the minor version for visible changes, the major version when the status-bridge format changes.
 - **Releases** are date tags: `vYYYY.MM.DD`, then `.1`, `.2` … for more on the same day.
 - `deployed/ios` and `deployed/android` are moved by `deploy.sh`. Do not move them by hand.

@@ -7,6 +7,23 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Releases are d
 
 ## [Unreleased]
 
+## [2026.12.14.4] - 2026-12-14
+
+### Fixed
+- **Monitor v2.4:** tapping 立即检查 repeatedly raised the availability, because every check counted.
+  Availability now counts 10-minute slots (last result per slot), so extra checks cannot change it. Forced
+  checks less than 30 s apart are not sent to the gateway. The panel and notifications use the same rule.
+- **Widget v3.2:** while a check runs, further taps on 立即检查 are ignored; a failed refresh no longer leaves
+  the button spinning.
+
+### Added
+- **Widget v3.2, dashboard:** drag across the success-rate bars to see each hour's successes / failures, number
+  of checks and the reason of the last failure; drag across the latency bars to see each hour's median.
+- The battery fill follows the charging state (blue on battery, teal while charging) in calmer colours, on the
+  dashboard and in the widget.
+- Bridge: `hours[].checks`, `hours[].why`, `throttled` (additive; older widgets ignore them).
+- Tests for slot-based availability, the throttle, per-hour reasons, bar tooltips and the per-state fill.
+
 ## [2026.12.14.3] - 2026-12-14
 
 ### Added
@@ -55,7 +72,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Releases are d
   `&sm4Key=<32 hex>` to the `短信网关-心跳` line in your Surge profile.
 - **Widget v3:** title shows the device name from SmsForwarder; dashboard changes animate with springs.
 
-[Unreleased]: ../../compare/v2026.12.14.3...HEAD
+[Unreleased]: ../../compare/v2026.12.14.4...HEAD
+[2026.12.14.4]: ../../compare/v2026.12.14.3...v2026.12.14.4
 [2026.12.14.3]: ../../compare/v2026.12.14.2...v2026.12.14.3
 [2026.12.14.2]: ../../compare/v2026.12.14.1...v2026.12.14.2
 [2026.12.14.1]: ../../compare/v2026.12.14...v2026.12.14.1

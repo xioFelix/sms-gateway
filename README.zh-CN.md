@@ -54,9 +54,9 @@
 |---|---|
 | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/widget-states-dark.png"><img src="docs/images/widget-states-light.png" alt="小组件状态" width="420"></picture> | <img src="docs/images/dashboard.png" alt="详情页浅色和深色" width="380"> |
 
-| 数据变化时的弹簧动画 | 在图上拖动查看任意时刻 |
-|---|---|
-| <img src="docs/images/dashboard-animation.gif" alt="数据变化时的弹簧动画" width="300"> | <img src="docs/images/dashboard-scrub.gif" alt="在电量图上拖动" width="300"> |
+| 数据变化时的弹簧动画 | 在电量图上拖动 | 在每小时柱状图上拖动：失败次数和原因 |
+|---|---|---|
+| <img src="docs/images/dashboard-animation.gif" alt="数据变化时的弹簧动画" width="260"> | <img src="docs/images/dashboard-scrub.gif" alt="在电量图上拖动；充电和放电的填充颜色不同" width="260"> | <img src="docs/images/dashboard-bars.gif" alt="在成功率和延迟柱状图上拖动" width="260"> |
 
 ## 目录结构
 

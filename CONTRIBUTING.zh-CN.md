@@ -49,7 +49,7 @@ BREAKING CHANGE: add &sm4Key=... to the heartbeat line in the Surge profile.
 
 ## 版本号
 
-- **脚本**在文件开头写自己的版本（`smsf_gateway.js v2.3`、`SmsF-网关小组件.js v3.1`）。
+- **脚本**在文件开头写自己的版本（`smsf_gateway.js v2.4`、`SmsF-网关小组件.js v3.2`）。
   能看到的改动升次版本号；状态桥数据格式变了升主版本号。
 - **发布**用日期标签：`vYYYY.MM.DD`，同一天再发布就加 `.1`、`.2`……
 - `deployed/ios` 和 `deployed/android` 由 `deploy.sh` 移动，不要手动改。

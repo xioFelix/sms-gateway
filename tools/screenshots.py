@@ -117,6 +117,26 @@ async def gifs(browser):
         await pg.wait_for_timeout(15); frames.append(gif_frame(await pg.screenshot(), crop))
     for _ in range(15): frames.append(frames[-1])
     save_gif(frames, OUT / "dashboard-scrub.gif", ms=45)
+
+    # drag across the hourly success-rate bars (shows the failure reason) and then the latency bars
+    await pg.goto((PAGES / "dash_down.html").as_uri()); await pg.wait_for_timeout(1200)
+    await pg.evaluate("window.scrollTo(0, document.querySelector('#ubars').getBoundingClientRect().top + scrollY - 190)")
+    await pg.wait_for_timeout(200)
+    ub, lb = await pg.locator("#ubars").bounding_box(), await pg.locator("#lbars").bounding_box()
+    bottom = await pg.evaluate("() => document.querySelector('#lbars').closest('.card').getBoundingClientRect().bottom")
+    crop = (0, max(0, int(ub["y"]) - 150), 390, min(760, int(bottom) + 8))
+    frames = []
+    for i in list(range(23, 13, -1)) + [14, 15, 16]:          # success rate: from now backwards to the outage
+        await pg.mouse.move(ub["x"] + ub["width"] * (i + 0.5) / 24, ub["y"] + ub["height"] / 2)
+        await pg.wait_for_timeout(15)
+        for _ in range(3): frames.append(gif_frame(await pg.screenshot(), crop))
+    for _ in range(10): frames.append(frames[-1])
+    for i in range(2, 22, 2):                                 # latency
+        await pg.mouse.move(lb["x"] + lb["width"] * (i + 0.5) / 24, lb["y"] + lb["height"] / 2)
+        await pg.wait_for_timeout(15)
+        for _ in range(3): frames.append(gif_frame(await pg.screenshot(), crop))
+    for _ in range(10): frames.append(frames[-1])
+    save_gif(frames, OUT / "dashboard-bars.gif", ms=60)
     await ctx.close()
 
 

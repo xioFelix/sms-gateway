@@ -64,6 +64,7 @@ The widget title is the **device name** set in SmsForwarder. To override it, set
 |---|---|
 | 在线 | Last check succeeded |
 | 离线 | The gateway does not answer (the reason is shown under the bars) |
+| 失败时段 (dashboard) | Number of 10-minute slots in the last 24 h whose last check failed |
 | 未连通 | The iPhone is off the tailnet; the gateway is probably fine |
 | 配置错误 | Wrong key or security mode |
 | 数据过期 | Last data is older than 30 min (iOS refreshes widgets on its own schedule) |
@@ -74,10 +75,21 @@ Gray numbers with 上次数据 mean the value is the last one that was read succ
 ### The dashboard
 
 Tap the widget. The dashboard shows battery over 24 h, hourly success rate and latency, and recent failures.
-Drag on the battery chart to read any point. While it is open it refreshes every minute and animates the
-changes. Widgets themselves cannot animate — iOS draws them as still images.
 
-<img src="images/dashboard-scrub.gif" alt="Dragging across the battery chart" width="300">
+- **Battery:** drag to read any point. The fill under the line is blue while on battery and teal while charging.
+- **Success rate:** drag across the bars to see each hour's successes and failures, the number of checks and the
+  reason for the last failure.
+- **Latency:** drag to see each hour's median response time.
+- **立即检查** checks right away. While a check runs, further taps are ignored, and a second check within
+  30 seconds returns the result you already have.
+
+Availability counts **10-minute slots**, not checks: each slot counts once, with its last result. Tapping
+立即检查 many times therefore cannot raise the number, and an outage counts the same however often it was checked.
+
+While the dashboard is open it refreshes every minute and animates the changes. Widgets themselves cannot
+animate — iOS draws them as still images.
+
+<img src="images/dashboard-scrub.gif" alt="Dragging across the battery chart" width="280"> <img src="images/dashboard-bars.gif" alt="Dragging across the success-rate and latency bars" width="280">
 
 ## Bark
 

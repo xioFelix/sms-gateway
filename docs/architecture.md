@@ -37,6 +37,14 @@ sequenceDiagram
   GW-->>W: compact JSON, no keys, no phone numbers
 ```
 
+## How availability is counted
+
+Checks are grouped into **10-minute slots** (`CONFIG.slotMin`). Each slot counts once, with the result of its
+last gateway-side check; slots where only the iPhone was offline do not count. Extra checks — the panel, the
+widget, repeated taps on 立即检查 — therefore cannot change the percentage. A forced check less than
+30 seconds after the previous one (`CONFIG.forceMinGapSec`) is not sent to the gateway at all; the bridge
+answers with `"throttled": true`.
+
 ## Failure types
 
 | Type | Meaning | Alert |
@@ -76,9 +84,12 @@ tailnet traffic through `lo`, so only the tailnet gets through. `/data/adb/smsf-
     "device": { "name": "OnePlus 15T", "sim1": "主卡", "sim2": "", "sims": [{ "slot": 1, "carrier": "中国移动" }], "version": "3.5.0" }
   },
   "battery":  [[1765700000000, 85, 1]],                                      // [time, level, onPower], 24 h
-  "hours":    [{ "t": 0, "n": 6, "ok": 6, "fail": 0, "iphone": 0, "retry": 0, "ms": 280 }],  // 24 hourly buckets
+  "hours":    [{ "t": 0, "n": 6, "ok": 6, "fail": 0, "iphone": 0, "retry": 0, "ms": 280,     // 24 hourly buckets;
+                "checks": 9, "why": null }],                     // n/ok/fail/iphone/retry count 10-min slots,
+                                                                 // checks = raw checks, why = last failure reason
   "failures": [{ "ts": 0, "kind": "gateway", "reason": "请求超时…" }],      // newest first, at most 12
-  "generatedAt": 1765700000000
+  "generatedAt": 1765700000000,
+  "throttled": true                                                          // only when a forced check was skipped
 }
 ```
 
