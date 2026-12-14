@@ -1,44 +1,55 @@
 #!/usr/bin/env bash
-# Static checks. Runs locally and in CI; exits non-zero on the first category that fails.
+# Static checks for this project. Runs locally and in CI; exits non-zero if anything fails.
+# Categories with no matching files are skipped.
 #   tools/lint.sh
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
-GIT="git -c core.quotepath=false"   # print Chinese file names as-is
+GIT="git -c core.quotepath=false"   # print non-ASCII file names as-is
 
 fail=0
 step() { printf '\n== %s\n' "$1"; }
 bad()  { echo "  ✗ $*"; fail=1; }
+files() { $GIT ls-files "$@"; }
 
-step "JavaScript syntax (Surge scripts, tests: plain scripts)"
-while IFS= read -r f; do node --check "$f" 2>/dev/null || { bad "$f"; node --check "$f" 2>&1 | head -5; }; done \
-  < <($GIT ls-files 'surge/*.js' 'tests/*.js')
+mapfile -t SCRIPTABLE < <(files '*scriptable*/*.js')
+mapfile -t PLAINJS    < <(files '*.js' | grep -v 'scriptable')
+mapfile -t DEVICESH   < <(files '*service.d/*.sh')
+mapfile -t TOOLSH     < <(files 'tools/*.sh' 'tools/hooks/*' 'tests/*.sh')
+mapfile -t PY         < <(files '*.py')
 
-step "JavaScript syntax (Scriptable scripts: top-level await allowed)"
-while IFS= read -r f; do
-  node -e 'new (Object.getPrototypeOf(async function(){}).constructor)(require("fs").readFileSync(process.argv[1],"utf8"))' "$f" 2>/dev/null \
-    || bad "$f"
-done < <($GIT ls-files 'scriptable/*.js' 'scriptable-standalone/*.js')
+if [ ${#PLAINJS[@]} -gt 0 ]; then
+  step "JavaScript syntax (Surge scripts, tests)"
+  for f in "${PLAINJS[@]}"; do node --check "$f" 2>/dev/null || { bad "$f"; node --check "$f" 2>&1 | head -5; }; done
+fi
+
+if [ ${#SCRIPTABLE[@]} -gt 0 ]; then
+  step "JavaScript syntax (Scriptable: top-level await allowed)"
+  for f in "${SCRIPTABLE[@]}"; do
+    node -e 'new (Object.getPrototypeOf(async function(){}).constructor)(require("fs").readFileSync(process.argv[1],"utf8"))' "$f" 2>/dev/null || bad "$f"
+  done
+fi
 
 step "Shell syntax"
-for f in $($GIT ls-files 'android/*.sh'); do sh -n "$f" || bad "$f"; done
-for f in $($GIT ls-files 'tools/*.sh') tools/hooks/pre-commit; do bash -n "$f" || bad "$f"; done
+for f in "${DEVICESH[@]}"; do sh -n "$f" || bad "$f"; done
+for f in "${TOOLSH[@]}"; do bash -n "$f" || bad "$f"; done
 
 step "ShellCheck"
 if command -v shellcheck >/dev/null; then
-  # android/*.sh run under Android's mksh/toybox sh: check as POSIX sh; SC3043 'local' is supported there
-  mapfile -t A < <($GIT ls-files 'android/*.sh'); mapfile -t T < <($GIT ls-files 'tools/*.sh')
-  shellcheck -S warning -s sh -e SC3043 "${A[@]}" || fail=1
-  shellcheck -S warning "${T[@]}" tools/hooks/pre-commit || fail=1
+  # device scripts run under Android's sh: check as POSIX sh; 'local' (SC3043) is supported there
+  if [ ${#DEVICESH[@]} -gt 0 ]; then shellcheck -S warning -s sh -e SC3043 "${DEVICESH[@]}" || fail=1; fi
+  shellcheck -x -S warning "${TOOLSH[@]}" || fail=1
 else
   echo "  (shellcheck not installed — skipped; CI runs it)"
 fi
 
-step "Python syntax"
-for f in $($GIT ls-files '*.py'); do python3 -m py_compile "$f" || bad "$f"; done
+if [ ${#PY[@]} -gt 0 ]; then
+  step "Python syntax"
+  for f in "${PY[@]}"; do python3 -m py_compile "$f" || bad "$f"; done
+fi
 
 step "Line endings (LF only — Android sh breaks on CRLF)"
 crlf=$($GIT ls-files --eol | awk '$2 ~ /crlf/ {print $NF}')
-[ -z "$crlf" ] && echo "  ok" || bad "CRLF in: $crlf"
+if [ -z "$crlf" ]; then echo "  ok"; else bad "CRLF in: $crlf"; fi
 
 step "Docs (every .md has a .zh-CN.md pair; relative links resolve)"
 python3 - <<'PY' || fail=1
@@ -53,14 +64,13 @@ for f in files:
         if re.match(r"[a-z]+:", link) or link.startswith("../../"): continue
         if not (p.parent / link).exists(): bad.append(f"{f}: broken link {link}")
 for b in bad: print("  ✗", b)
-print("  ok" if not bad else "", end="")
+print("  ok" if not bad else "")
 sys.exit(1 if bad else 0)
 PY
-echo
 
 step "Secrets"
-tools/check-secrets.sh --all && echo "  ok" || fail=1
+if tools/check-secrets.sh --all; then echo "  ok"; else fail=1; fi
 
 echo
-[ $fail = 0 ] && echo "lint: all checks passed" || echo "lint: FAILED"
+if [ $fail = 0 ]; then echo "lint: all checks passed"; else echo "lint: FAILED"; fi
 exit $fail

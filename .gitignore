@@ -1,9 +1,11 @@
-# 完整的 Surge 配置里有 MITM 证书口令、代理密码、订阅 token —— 永远不进仓库，只放 surge/snippets/ 里的片段
+# A full Surge profile holds the MITM CA passphrase, proxy passwords and subscription tokens.
+# Never commit it — only the fragment under iphone/surge/.
 *.conf
-!surge/snippets/*.conf
+!tools/deploy.conf
+!iphone/surge/*.conf
 *.sgmodule.local
 
-# 证书、密钥、本地环境变量
+# Certificates, keys, local environment
 *.p12
 *.pfx
 *.pem
@@ -12,10 +14,10 @@
 .env
 secrets/
 
-# 预览图、调试输出、系统文件
-previews/
+# Build / test output, OS files
+tests/ui/.out/
 *.log
+*.whl
 .DS_Store
 __pycache__/
-tests/ui/.out/
-*.whl
+node_modules/

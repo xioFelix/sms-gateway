@@ -7,7 +7,7 @@ const crypto = require("crypto");
 const { read, sm4Encrypt, sm4Decrypt } = require("./helpers");
 
 function loadModule() {
-  const src = read("scriptable/SmsF发短信.js");
+  const src = read("iphone/scriptable/SmsF发短信.js");
   // Drop the Scriptable entry point (everything from the first top-level `if (typeof Script` on)
   const body = src.replace(/^if \(typeof Script[\s\S]*$/m, "");
   return new Function(body + "\nreturn {sm4CbcEncrypt,sm4CbcDecrypt,hexToBytes,bytesToHex,utf8Encode,utf8Decode,calcSign,buildBody,parseResponse,CONFIG};")();

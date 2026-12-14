@@ -1,17 +1,25 @@
 #!/usr/bin/env bash
-# Run the test suites.
-#   tools/test.sh          unit tests (Node >= 20, no extra dependencies)
-#   tools/test.sh --ui     unit + UI checks (needs Python Playwright + Chromium, see tests/ui/run_ui.py)
-#   tools/test.sh --ui --shots   also save screenshots to tests/ui/.out/
+# Run this project's tests.
+#   tools/test.sh               unit tests (Node tests in tests/unit, shell tests in tests/*.test.sh)
+#   tools/test.sh --ui [--shots]  also the headless-Chromium UI checks in tests/ui (if the project has them)
 set -euo pipefail
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/.." || exit 1
+shopt -s nullglob
+ran=0
 
-echo "== unit"
-node --test --test-concurrency=1 tests/unit/*.test.js
+js=(tests/unit/*.test.js)
+if [ ${#js[@]} -gt 0 ]; then echo "== unit (node)"; node --test --test-concurrency=1 "${js[@]}"; ran=1; fi
+
+sh_tests=(tests/*.test.sh)
+for t in "${sh_tests[@]}"; do echo "== $t"; bash "$t"; ran=1; done
 
 if [ "${1:-}" = "--ui" ]; then
   shift
-  echo "== ui"
-  node tests/ui/build-pages.js
-  python3 tests/ui/run_ui.py "$@"
+  if [ -f tests/ui/run_ui.py ]; then
+    echo "== ui"; node tests/ui/build-pages.js; python3 tests/ui/run_ui.py "$@"; ran=1
+  else
+    echo "(no UI tests in this project)"
+  fi
 fi
+
+[ $ran = 1 ] || echo "(no tests found)"

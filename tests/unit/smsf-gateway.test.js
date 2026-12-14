@@ -9,7 +9,7 @@ const { read, sm4Encrypt, sm4Decrypt } = require("./helpers");
 
 const KEY = crypto.randomBytes(16).toString("hex");
 const WRONG_KEY = "00112233445566778899aabbccddeeff"; // secret-scan:ignore (deliberately wrong test key)
-const SRC = read("surge/smsf_gateway.js");
+const SRC = read("iphone/surge/smsf_gateway.js");
 
 // ---- fake SmsForwarder -------------------------------------------------
 const server = { mode: "ok", failFirst: 0 };

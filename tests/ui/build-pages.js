@@ -9,7 +9,7 @@ const { variant, VARIANTS } = require("./fixtures.js");
 const ROOT = path.resolve(__dirname, "../..");
 const OUT = path.join(__dirname, ".out");
 fs.mkdirSync(OUT, { recursive: true });
-const SRC = fs.readFileSync(path.join(ROOT, "scriptable/SmsF-网关小组件.js"), "utf8");
+const SRC = fs.readFileSync(path.join(ROOT, "iphone/scriptable/SmsF-网关小组件.js"), "utf8");
 
 // ---------- dashboard pages ----------
 // Evaluate everything above the entry point with stub Scriptable globals, then call dashboardHTML().
