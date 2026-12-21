@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>短信网关 XIO</title><link rel="stylesheet" href="style.css"><script defer src="app.js"></script></head>
+<body><main>
+<header><div><small>ONEPLUS 15T · XIO</small><h1>短信网关</h1></div><button id="refresh">刷新状态</button></header>
+<div id="notice" role="status" hidden></div>
+<nav aria-label="页面"><button data-tab="overview" aria-pressed="true">概览</button><button data-tab="logs" aria-pressed="false">日志</button><button data-tab="settings" aria-pressed="false">管理</button></nav>
+<section id="overview">
+<div class="hero"><div><small id="stamp">正在检查</small><h2 id="headline">读取设备状态…</h2><div id="detail">本机服务与隧道</div></div>
+<svg viewBox="0 0 84 84" width="80" height="80" fill="none" aria-hidden="true"><circle cx="42" cy="42" r="40" stroke="currentColor" opacity=".2"/><circle cx="42" cy="42" r="32" fill="currentColor" opacity=".10"/><g stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M29 29h26q5 0 5 5v14q0 5-5 5H41L31 60v-7h-2q-5 0-5-5V34q0-5 5-5Z"/><path d="M33 41h5l3-5 4 10 3-5h4"/></g></svg></div>
+<h3>服务检查</h3><div class="card" id="services"></div>
+<h3>访问控制</h3><div class="card" id="access"></div>
+<p>仅允许本机和指定 iPhone 通过 tailscale0 访问。计数在规则重建时归零，不能代表短信数量。</p>
+</section>
+<section id="logs" hidden><h3>最近事件</h3><div id="filters"><button data-filter="all" aria-pressed="true">全部</button><button data-filter="net">防火墙</button><button data-filter="health">服务</button><button data-filter="admin">管理</button></div><div id="list" class="card"></div></section>
+<section id="settings" hidden>
+<h3>维护</h3><div class="card pad"><h4>防火墙与守护进程</h4><p>检查并恢复访问规则，补启退出的守护进程。不会发送短信或重启手机。</p><button class="primary" id="repair">检查并修复</button></div>
+<div class="card pad"><h4>短信服务自动恢复</h4><p id="modeInfo">正在读取…</p><button id="mode">切换模式</button></div>
+<h3>版本和更新</h3><div class="card" id="versions"></div>
+<p>在 Magisk「模块」中从本地安装新版 ZIP，然后重启。配置、日志和旧版备份保存在模块目录外。请勿先卸载。</p>
+<p>如需退回原脚本，请在 Magisk 移除模块并重启。单独停用模块会让开机保护失效。</p>
+</section>
+<footer>SMS GATEWAY XIO　·　<span id="version">—</span></footer>
+</main></body></html>

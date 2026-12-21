@@ -1,0 +1,158 @@
+#!/system/bin/sh
+. "${0%/*}/common.sh"
+[ "$(id -u)" = 0 ] || { echo root_required; exit 1; }
+same() { [ -f "$1" ] && [ ! -L "$1" ] && [ "$(sha256sum "$1" | cut -d' ' -f1)" = "$2" ]; }
+prepare() {
+    [ ! -L "$D" ] || return 1
+    mkdir -p "$L" "$D/net" "$D/health" || return 1
+    chmod 700 "$D" "$D/net" "$D/health" "$L" || return 1
+    if [ -e "$D/managed" ] && [ ! -e "$D/reverted" ]; then
+        load && [ -f "$L/smsf-fw.sh" ] && [ -f "$L/smsf-health.sh" ] || return 1
+        echo "保留现有配置和日志"
+        return 0
+    fi
+    same "$B/smsf-fw.sh" 7f5b7b327bec325e40d3da94ecf405b0cece8696f7d5b0d2ea2082ac19ede828 &&  # 旧文件 SHA-256  secret-scan:ignore
+    same "$B/smsf-health.sh" 8181e046d859b94ccce4c448a7abdc6c6b2534841ad4d479e022a672f7913ca2 &&  # 旧文件 SHA-256  secret-scan:ignore
+    same "$OLD/smsf-net/guard.sh" 7e8bd52340eab9219aadcc16e3d91ef5e27ba05c84ce7d4745dfab8f52705325 &&  # 旧文件 SHA-256  secret-scan:ignore
+    same "$OLD/smsf-health/guard.sh" a1a0a8a52e5dff0abbb0ef159fbf9df17d82f0fb3449d9087b0ffa9b003f3a8a &&  # 旧文件 SHA-256  secret-scan:ignore
+    same "$OLD/smsf-health/repair.dex" 45334e90fc4af4b1ae2dce7abb9ec5fa6bc3746986a6c93a0f9d355250ce1cd0 || return 1  # 旧文件 SHA-256  secret-scan:ignore
+    [ ! -e "$OLD/smsf-health/disabled" ] && [ ! -e "$OLD/smsf-net/disabled" ] || return 1
+    for f in smsf-fw.sh smsf-health.sh; do
+        cp -p "$B/$f" "$L/$f" && cmp "$B/$f" "$L/$f" || return 1
+    done
+    sed -n '/^peer=/p; /^localip=/p' "$OLD/smsf-net/guard.sh" >"$D/access.tmp" || return 1
+    mv "$D/access.tmp" "$D/access.conf" && load || return 1
+    for d in net health; do
+        [ ! -e "$OLD/smsf-$d/events.log" ] || tail -40 "$OLD/smsf-$d/events.log" >"$L/$d.log"
+    done
+    rm -f "$D/reverted"
+    event prepared
+}
+alive() {
+    case "$1" in net) pf=$D/net/pid;; health) pf=$D/health/guard.pid;; *) return 1;; esac
+    [ -f "$pf" ] || return 1
+    p=$(cat "$pf")
+    case "$p" in ''|*[!0-9]*) return 1;; esac
+    [ -r "/proc/$p/cmdline" ] && tr '\0' ' ' <"/proc/$p/cmdline" | grep -Fq "$S/$1.sh run"
+}
+launch() {
+    alive "$1" && return 0
+    nohup setsid /system/bin/sh "$S/$1.sh" run </dev/null >/dev/null 2>&1 9>&- &
+}
+restore() {
+    for d in net health; do
+        if [ -d "$L/smsf-$d" ] && [ -d "$OLD/smsf-$d" ]; then event restore_conflict; return 1; fi
+        if [ -d "$L/smsf-$d" ] && [ ! -e "$OLD/smsf-$d" ]; then
+            mv "$L/smsf-$d" "$OLD/" || return 1
+        fi
+        [ -f "$OLD/smsf-$d/guard.sh" ] || return 1
+    done
+    for f in smsf-fw.sh smsf-health.sh; do
+        if [ -f "$B/$f" ]; then cmp "$B/$f" "$L/$f" || return 1
+        else cp -p "$L/$f" "$D/entry.tmp" && mv "$D/entry.tmp" "$B/$f" || return 1; fi
+    done
+    touch "$D/reverted"
+    rm -f "$D/managed"
+    for f in smsf-fw.sh smsf-health.sh; do /system/bin/sh "$B/$f"; done
+    event reverted
+}
+handoff() {
+    for f in smsf-fw.sh smsf-health.sh; do
+        [ -f "$L/$f" ] || return 1
+        if [ -e "$B/$f" ]; then cmp "$B/$f" "$L/$f" || return 1; fi
+    done
+    for f in smsf-fw.sh smsf-health.sh; do
+        if [ -f "$B/$f" ]; then mv "$B/$f" "$L/$f" || return 1; fi
+    done
+    touch "$D/managed" || return 1
+    event managed
+}
+archive() {
+    # Original workers naturally exit on their next tick. Only move idle directories.
+    for d in net health; do
+        src=$OLD/smsf-$d
+        [ -d "$src" ] && [ ! -e "$L/smsf-$d" ] || continue
+        case "$d" in
+            net) same "$src/guard.sh" 7e8bd52340eab9219aadcc16e3d91ef5e27ba05c84ce7d4745dfab8f52705325 || return 1;;  # 旧文件 SHA-256  secret-scan:ignore
+            health) same "$src/guard.sh" a1a0a8a52e5dff0abbb0ef159fbf9df17d82f0fb3449d9087b0ffa9b003f3a8a || return 1;;  # 旧文件 SHA-256  secret-scan:ignore
+        esac
+        (flock -n 0 && mv "$src" "$L/") 0>"$src/instance.lock" || return 1
+    done
+}
+start() {
+    active && load || return 1
+    launch net
+    launch health
+    n=0
+    while ! alive net || ! alive health; do
+        n=$((n+1)); [ "$n" -lt 10 ] || return 1
+        sleep 1
+    done
+    if [ ! -f "$D/managed" ]; then
+        sh "$S/net.sh" audit >/dev/null || { sleep 2; sh "$S/net.sh" once >/dev/null && sh "$S/net.sh" audit >/dev/null || return 1; }
+        handoff || { restore; return 1; }
+    fi
+}
+boot() {
+    active || return 1
+    if ! start; then
+        event start_failed
+        [ -e "$D/managed" ] || [ -e "$D/reverted" ] || restore
+        return 1
+    fi
+    event running
+    for i in 1 2 3 4 5 6; do
+        active || return 0
+        archive && return 0
+        sleep 15
+    done
+    event archive_deferred
+}
+status() {
+    echo "version=$(cat "$M/runtime.version")"
+    if load; then echo "peer=$peer"; echo "gateway=$localip"; else echo "config=invalid"; fi
+    if active && [ -f "$D/managed" ]; then echo managed=yes; else echo managed=no; fi
+    for w in net health; do if alive "$w"; then echo "$w=up"; else echo "$w=down"; fi; done
+    if [ -e "$D/monitor-only" ]; then echo mode=monitor; else echo mode=auto; fi
+    if [ -e "$D/managed" ] && [ -e "$L/smsf-fw.sh" ] && [ -e "$L/smsf-health.sh" ]; then echo rollback=ready; else echo rollback=legacy; fi
+    if [ -e "$OLD/modules_update/sms_gateway_xio/module.prop" ]; then echo pending=yes; else echo pending=no; fi
+    if ip -o -4 addr show tailscale0 2>/dev/null |grep -Fq "inet $localip/"; then echo tunnel=up; else echo tunnel=down; fi
+    if sh "$S/net.sh" audit >/dev/null 2>&1; then echo rules=healthy; else echo rules=drift; fi
+    echo "packets=$(iptables -w 2 -t mangle -nvxL SMSF_GATE 2>/dev/null | awk '$3=="RETURN" && $6=="tailscale0" {print $1}')"
+    info=$(sh "$S/health.sh" check 2>/dev/null)
+    echo "app=$(echo "$info" | sed -n 's/^state=\([^ ]*\).*/\1/p')"
+    echo "eligible=$(echo "$info"|sed -n 's/^eligible=//p')"
+    if ss -lntp 2>/dev/null |grep ':5000 ' |grep -q 'ppps.forwarder'; then
+        echo "http=$(curl -s --noproxy '*' -m 4 -w '%{http_code}' -o /dev/null http://127.0.0.1:5000/)"
+    else echo http=000; fi
+}
+logs() {
+    for d in net health; do
+        if [ -f "$L/$d.log" ]; then tail -5 "$L/$d.log"|sed "s/^/[$d-old] /"; fi
+        if [ -f "$D/$d/events.log" ]; then tail -25 "$D/$d/events.log" |sed "s/^/[$d] /"; fi
+    done
+    tail -15 "$D/admin.log" 2>/dev/null | sed 's/^/[admin] /'
+}
+webui() {
+    wx=com.dergoogler.mmrl.wx
+    for mode in Existing New; do
+        msg=$(am start --user 0 -n "$wx/.ui.webui.activity.${mode}ProcessWebUIActivity" -e MODULE_ID sms_gateway_xio 2>&1) || continue
+        case "$msg" in *Error:*|*Exception*) continue;; *) return 0;; esac
+    done
+    return 1
+}
+case "$1" in
+    prepare) prepare;;
+    boot) boot;;
+    status) status;;
+    summary) echo '短信网关 XIO'; status |grep -E '^(version|net|health|app|tunnel|rules|http|pending)=';;
+    webui) webui;;
+    logs) logs | sort -rk2,3;;
+    repair) active && [ -f "$D/managed" ] && start && sh "$S/net.sh" once && sh "$S/net.sh" audit && event manual_check;;
+    monitor|auto)
+        active && [ -f "$D/managed" ] || exit 1
+        if [ "$1" = monitor ]; then touch "$D/monitor-only"; else rm -f "$D/monitor-only"; fi || exit 1
+        event "mode=$1";;
+    revert) [ ! -e "$L/smsf-fw.sh" ] || restore;;
+    *) echo "usage: ctl status|logs|repair|monitor|auto|webui|revert"; exit 2;;
+esac

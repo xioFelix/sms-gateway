@@ -5,3 +5,4 @@
 *.conf text eol=lf
 *.png binary
 *.gif binary
+*.dex binary

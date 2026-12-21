@@ -1,5 +1,7 @@
 # 安卓网关
 
+> 已有一加 15T 双守护脚本并使用内核 TUN 的设备，请先看[短信网关 XIO 迁移指南](../android/magisk/README.zh-CN.md)。下面的通用脚本默认采用 userspace，切换到 tailscale0 后仅放行回环会阻断隧道请求。
+
 [English](android.md) | **简体中文** · [返回 README](../README.zh-CN.md)
 
 网关是一台插着 SIM 卡、一直插着电的安卓手机。只有 SmsForwarder 是必需的，其他部分需要 root 或者是可选的。
@@ -24,7 +26,7 @@
 3. 登录：`su -c 'tsctl login'`（也可以用模块的 WebUI）。
 4. 检查：`su -c 'tsctl status'` 显示 `Running` 和一个 `100.x.y.z` 地址。记下来，iPhone 上的脚本要用。
 
-XIO 让 Tailscale 跑在 userspace 模式，不占手机的 VPN 位置，防火墙也不用配置。
+此处将 XIO 配置为 userspace 模式，不占手机的 VPN 位置，防火墙也不用配置。
 旧的 magisk-tailscaled 模块同样能用；从它迁移的方法见 XIO 的 README。
 
 ### 2. SmsForwarder

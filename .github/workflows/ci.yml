@@ -28,6 +28,13 @@ jobs:
           node-version: 22
       - name: Tests
         run: tools/test.sh
+      - name: Package the Magisk installer and source
+        run: python3 android/magisk/build.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sms-gateway-xio
+          path: android/magisk/dist/
+          if-no-files-found: error
 
   ui:
     runs-on: ubuntu-latest
@@ -46,6 +53,10 @@ jobs:
           sudo apt-get install -y fonts-noto-cjk
       - name: UI checks (widgets + dashboard)
         run: tools/test.sh --ui --shots
+      - name: Magisk WebUI checks (mock device)
+        run: |
+          export PW_PACKAGE=$(python3 -c 'import pathlib, playwright; print(pathlib.Path(playwright.__file__).parent / "driver/package")')
+          node android/magisk/tests/ui.cjs
       - name: Upload screenshots
         if: always()
         uses: actions/upload-artifact@v4

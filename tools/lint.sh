@@ -11,11 +11,17 @@ step() { printf '\n== %s\n' "$1"; }
 bad()  { echo "  ✗ $*"; fail=1; }
 files() { $GIT ls-files "$@"; }
 
-mapfile -t SCRIPTABLE < <(files '*scriptable*/*.js')
-mapfile -t PLAINJS    < <(files '*.js' | grep -v 'scriptable')
-mapfile -t DEVICESH   < <(files '*service.d/*.sh')
-mapfile -t TOOLSH     < <(files 'tools/*.sh' 'tools/hooks/*' 'tests/*.sh')
-mapfile -t PY         < <(files '*.py')
+# Read one path per line on both macOS Bash 3.2 and Linux.
+SCRIPTABLE=(); PLAINJS=(); DEVICESH=(); TOOLSH=(); PY=()
+while IFS= read -r f; do
+  case "$f" in
+    *scriptable*/*.js) SCRIPTABLE+=("$f") ;;
+    *.js|*.cjs) PLAINJS+=("$f") ;;
+    android/service.d/*.sh) DEVICESH+=("$f") ;;
+    tools/*.sh|tools/hooks/*|tests/*.sh) TOOLSH+=("$f") ;;
+    *.py) PY+=("$f") ;;
+  esac
+done < <(files)
 
 if [ ${#PLAINJS[@]} -gt 0 ]; then
   step "JavaScript syntax (Surge scripts, tests)"
@@ -32,6 +38,10 @@ fi
 step "Shell syntax"
 for f in "${DEVICESH[@]}"; do sh -n "$f" || bad "$f"; done
 for f in "${TOOLSH[@]}"; do bash -n "$f" || bad "$f"; done
+# Magisk uses both BusyBox ash and Android sh.
+while IFS= read -r f; do sh -n "$f" || bad "$f"; done < <(
+  files 'android/magisk/*.sh' 'android/magisk/*/ctl' 'android/magisk/*/update-binary'
+)
 
 step "ShellCheck"
 if command -v shellcheck >/dev/null; then

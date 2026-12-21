@@ -63,6 +63,12 @@ stop_wd; cleanup
 echo "watchdog: no Tailscale installed (LAN-only setup)"
 new_sandbox
 rm -f "$SANDBOX/bin/tailscale" "$SANDBOX/bin/tailscaled.service"
+# A host-installed tailscale must never satisfy this simulated Android lookup.
+saved_path=$PATH
+for utility in sh mkdir date wc tail mv ls head grep awk cat rm; do
+  ln -s "$(command -v "$utility")" "$SANDBOX/bin/$utility"
+done
+export PATH="$SANDBOX/bin"
 start_wd 600
 /bin/sleep 1
 assert_eq "never tries to restart Tailscale" "$(count "$SANDBOX/calls" "restart")" "0"
@@ -70,7 +76,9 @@ assert_eq "no Tailscale errors in the log" "$(count "$SANDBOX/wd/watchdog.log" "
 assert_contains "status explains it" "$(sh "$WD" status)" "没装 Tailscale 模块"
 echo down > "$SANDBOX/state/http"
 wait_for "$SANDBOX/calls" "am force-stop" && ok "still repairs SmsForwarder" || nok "still repairs SmsForwarder"
-stop_wd; cleanup
+stop_wd
+export PATH="$saved_path"
+cleanup
 
 echo "watchdog: Tailscale module disabled in Magisk"
 new_sandbox

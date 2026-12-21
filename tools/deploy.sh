@@ -71,9 +71,30 @@ android_ready() {
   asu id 2>/dev/null | grep -q 'uid=0' || { red "no root: grant superuser to Shell in Magisk"; exit 1; }
 }
 
+# Classic service.d files share an entry name with the XIO migration.
+# Check before the first write, including before the iOS leg of "all".
+android_layout() {
+  asu 'if [ -e /data/adb/modules/sms_gateway_xio/module.prop ] || [ -e /data/adb/modules_update/sms_gateway_xio/module.prop ]; then echo module; elif [ -f /data/adb/smsf-net/guard.sh ] || [ -f /data/adb/smsf-health/guard.sh ]; then echo migration; else echo classic; fi'
+}
+
+require_classic() {
+  local layout
+  layout=$(android_layout) || { red "Cannot determine Android layout"; exit 1; }
+  if [ "$layout" != classic ]; then
+    red "Android layout: $layout. Refusing to overwrite gateway guards. See android/magisk/README.md."
+    exit 1
+  fi
+}
+
 android_status() {
   echo "== Android"
   android_ready
+  local layout
+  layout=$(android_layout) || return 1
+  if [ "$layout" != classic ]; then
+    echo "  Android layout: $layout. Use the Magisk workflow in android/magisk/README.md."
+    return 0
+  fi
   entries android | while IFS='|' read -r src dst; do
     remote=$(asu "sha256sum $dst 2>/dev/null" | cut -d' ' -f1)
     if [ -z "$remote" ]; then red "  missing    $src"
@@ -83,7 +104,7 @@ android_status() {
 }
 
 android_deploy() {
-  check_clean android; android_ready
+  check_clean android; android_ready; require_classic
   entries android | while IFS='|' read -r src dst; do
     tmp="/data/local/tmp/$(basename "$src")"
     $ADB push "$src" "$tmp" >/dev/null
@@ -110,6 +131,6 @@ case "${1:-status}" in
   status)  pending; if has ios; then ios_status || true; fi; if has android; then android_status || true; fi ;;
   ios)     has ios || { red "this project has no iOS files"; exit 1; }; ios_deploy ;;
   android) has android || { red "this project has no Android files"; exit 1; }; android_deploy ;;
-  all)     if has ios; then ios_deploy; fi; if has android; then android_deploy; fi ;;
+  all)     if has android; then android_ready; require_classic; fi; if has ios; then ios_deploy; fi; if has android; then android_deploy; fi ;;
   *) sed -n '2,16p' "$0"; exit 1 ;;
 esac

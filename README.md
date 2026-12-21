@@ -47,9 +47,26 @@ home-Wi-Fi-only use.
 
 **Set up in this order:** Android gateway → iPhone → check that it works (each guide ends with a checklist).
 
+## Magisk management for OnePlus 15T
+
+[SMS Gateway XIO](android/magisk/README.md) brings the firewall, SmsForwarder service and notification listener into WebUI X. Check rules, review logs or pause app recovery from the module card. Tailscale XIO updates independently.
+
+**For PLZ110 devices with the recognized pair of legacy guards only.** For a new setup, use the [Android guide](docs/android.md). The module uses kernel TUN (`tailscale0`) and restricts gateway access to loopback and one designated iPhone.
+
+```bash
+python3 android/magisk/build.py
+```
+
+Install the ZIP without the `-source` suffix from `android/magisk/dist/` in Magisk and reboot. Alternatively, unpack the outer `sms-gateway-xio` artifact from [CI](https://github.com/xioFelix/sms-gateway/actions/workflows/ci.yml). Keep the old entries until the module takes over.
+
+<p>
+  <img src="docs/images/magisk-overview.png" alt="SMS Gateway XIO overview with mock data" width="265">
+  <img src="docs/images/magisk-settings.png" alt="SMS Gateway XIO management and updates in dark mode with mock data" width="290">
+</p>
+
 ## Screenshots
 
-All images are generated from mock data by `tools/screenshots.py`, so they contain no real numbers, keys or addresses.
+All screenshots use mock data. The module images come from `android/magisk/tests/ui.cjs` and the widget and dashboard images from `tools/screenshots.py`.
 
 | Widget states: online, offline, iPhone off the tailnet, wrong key | Dashboard (tap the widget) |
 |---|---|
@@ -62,6 +79,7 @@ All images are generated from mock data by `tools/screenshots.py`, so they conta
 ## Repository layout
 
 ```
+android/magisk/      SMS Gateway XIO module, WebUI, builder and tests (migration only)
 android/service.d/   smsf-fw.sh (firewall), smsf-watchdog.sh (watchdog)   → /data/adb/service.d/ on the gateway
 iphone/surge/        smsf_gateway.js + smsf-gateway.conf (lines to add to your Surge profile)
 iphone/scriptable/   SmsF-网关小组件 (widget), SmsF发短信 (send), SmsF-初始化密钥 (addresses + keys)
@@ -79,7 +97,7 @@ Scriptable file names stay Chinese: Scriptable uses the file name as the script 
 git pull
 tools/deploy.sh status     # what is out of date on each device
 tools/deploy.sh ios        # Mac: copy into the Surge / Scriptable iCloud folders
-tools/deploy.sh android    # gateway on USB: install scripts as root, restart the watchdog
+tools/deploy.sh android    # standalone scripts only. For SMS Gateway XIO use the ZIP above
 ```
 
 Read [CHANGELOG.md](CHANGELOG.md) first: entries marked **Action required** need a manual step.
@@ -88,8 +106,7 @@ Read [CHANGELOG.md](CHANGELOG.md) first: entries marked **Action required** need
 
 Whoever can reach the gateway's API can send SMS from your numbers and read your verification codes.
 So every request is SM4-encrypted, the firewall lets only Tailscale (or what you allow) reach the API, and
-**no key or personal address is stored in this repo**: gateway address, keys and probe live in your Surge
-profile and the iOS Keychain. A pre-commit hook and CI block
+**no key or personal address is stored in this repo**: keep keys in your Surge profile or the iOS Keychain. The module keeps its peer addresses on Android. A pre-commit hook and CI block
 anything that looks like a key, token or phone number. Full details: [SECURITY.md](SECURITY.md).
 
 ## Development
@@ -107,7 +124,7 @@ Conventions and release process: [CONTRIBUTING.md](CONTRIBUTING.md).
 ## Related projects
 
 - [**Magisk-Tailscale-XIO**](https://github.com/xioFelix/Magisk-Tailscale-XIO) — Tailscale as a Magisk /
-  KernelSU / APatch module. Runs in userspace mode, so it does not take the phone's VPN slot and works next to
+  KernelSU / APatch module. The standalone setup uses userspace mode, so it does not take the phone's VPN slot and works next to
   sing-box; follows official releases, has a WebUI and restarts itself after a crash. This is the module the
   gateway uses in the recommended setup.
 

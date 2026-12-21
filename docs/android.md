@@ -1,5 +1,7 @@
 # Android gateway
 
+> For existing OnePlus 15T dual guards with kernel TUN, see the [SMS Gateway XIO migration guide](../android/magisk/README.md). The standalone defaults below assume userspace. A loopback-only firewall blocks incoming traffic on tailscale0.
+
 **English** | [简体中文](android.zh-CN.md) · [Back to README](../README.md)
 
 The gateway is an Android phone that holds the SIM cards and stays plugged in. Only SmsForwarder is required;
@@ -25,7 +27,7 @@ Skip this step for setups C and D in [setups.md](setups.md).
 4. Check: `su -c 'tsctl status'` shows `Running` and a `100.x.y.z` address. Write it down — the iPhone
    scripts need it.
 
-XIO runs Tailscale in userspace mode, so it does not use the phone's VPN slot and the firewall needs no
+This setup runs XIO in userspace mode, so it does not use the phone's VPN slot and the firewall needs no
 config. The older magisk-tailscaled module also works; see XIO's README to migrate from it.
 
 ### 2. SmsForwarder

@@ -21,3 +21,6 @@ tests/ui/.out/
 .DS_Store
 __pycache__/
 node_modules/
+
+# Magisk module builds
+/android/magisk/dist/

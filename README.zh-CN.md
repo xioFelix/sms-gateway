@@ -46,9 +46,26 @@
 
 **配置顺序：** 先安卓网关，再 iPhone，最后检查能不能用（每份指南最后都有检查清单）。
 
+## 一加 15T 的 Magisk 管理模块
+
+[短信网关 XIO](android/magisk/README.zh-CN.md) 将防火墙、SmsForwarder 服务和通知监听放到同一个 WebUI X 页面中，可查看日志、检查并修复规则、切换自动恢复。Tailscale XIO 仍独立更新。
+
+**仅供已有双守护脚本的 PLZ110 迁移。** 安装器会核对旧版文件。首次搭建请按[安卓指南](docs/android.zh-CN.md)操作。模块使用内核 TUN 接口 `tailscale0`，只允许本机及指定 iPhone 访问网关。
+
+```bash
+python3 android/magisk/build.py
+```
+
+从 `android/magisk/dist/` 选择不带 `-source` 的安装 ZIP，在 Magisk 中覆盖安装并重启。也可下载 [CI 产物](https://github.com/xioFelix/sms-gateway/actions/workflows/ci.yml)中的 `sms-gateway-xio`，先解开外层压缩包。保留旧入口，模块会在接管后归档。
+
+<p>
+  <img src="docs/images/magisk-overview.png" alt="短信网关 XIO 概览，模拟数据" width="265">
+  <img src="docs/images/magisk-settings.png" alt="短信网关 XIO 深色模式下的管理和更新页，模拟数据" width="290">
+</p>
+
 ## 截图
 
-所有图片都由 `tools/screenshots.py` 用模拟数据生成，不含任何真实号码、密钥或地址。
+截图均使用模拟数据。模块截图由 `android/magisk/tests/ui.cjs` 生成，小组件和详情页由 `tools/screenshots.py` 生成。
 
 | 小组件状态：在线、离线、iPhone 没连上 tailnet、密钥错误 | 详情页（点开小组件） |
 |---|---|
@@ -61,6 +78,7 @@
 ## 目录结构
 
 ```
+android/magisk/      短信网关 XIO 模块、WebUI、构建工具和测试（仅迁移）
 android/service.d/   smsf-fw.sh（防火墙）、smsf-watchdog.sh（看门狗）     → 装到网关的 /data/adb/service.d/
 iphone/surge/        smsf_gateway.js + smsf-gateway.conf（要加进 Surge 配置的几行）
 iphone/scriptable/   SmsF-网关小组件（小组件）、SmsF发短信（发短信）、SmsF-初始化密钥（保存地址和密钥）
@@ -78,7 +96,7 @@ Scriptable 的文件名保持中文：Scriptable 把文件名当作脚本名，�
 git pull
 tools/deploy.sh status     # 看每台设备上哪些文件过时了
 tools/deploy.sh ios        # Mac：复制到 Surge / Scriptable 的 iCloud 文件夹
-tools/deploy.sh android    # 网关用 USB 连电脑：以 root 安装脚本，重启看门狗
+tools/deploy.sh android    # 仅通用脚本方案。使用 XIO 短信网关模块时，改用上面的 ZIP
 ```
 
 更新前先看 [CHANGELOG.zh-CN.md](CHANGELOG.zh-CN.md)：标了 **需要手动操作** 的条目要手动做一步。
@@ -86,7 +104,7 @@ tools/deploy.sh android    # 网关用 USB 连电脑：以 root 安装脚本，�
 ## 安全（一段话）
 
 能访问网关接口的人，就能用你的号码发短信、看到你的验证码。所以每个请求都经 SM4 加密，防火墙只让 Tailscale（或你放行的来源）访问接口，
-而且**仓库里不存任何密钥和个人地址**：网关地址、密钥和探测地址只在你的 Surge 配置和 iOS 钥匙串里。提交前钩子和 CI 会拦截任何像密钥、token
+而且**仓库里不存任何密钥和个人地址**：密钥放在 Surge 配置或 iOS 钥匙串里。模块的地址白名单只保存在安卓本机。提交前钩子和 CI 会拦截任何像密钥、token
 或手机号的内容。详见 [SECURITY.zh-CN.md](SECURITY.zh-CN.md)。
 
 ## 开发
@@ -104,7 +122,7 @@ python3 tools/screenshots.py       # 重新生成 docs/images（先运行 node t
 ## 相关项目
 
 - [**Magisk-Tailscale-XIO**](https://github.com/xioFelix/Magisk-Tailscale-XIO)：把 Tailscale 做成 Magisk /
-  KernelSU / APatch 模块。跑在 userspace 模式，不占手机的 VPN 位置，能和 sing-box 同时用；自动跟随官方版本，
+  KernelSU / APatch 模块。在通用脚本方案中使用 userspace 模式，不占手机的 VPN 位置，能和 sing-box 同时用；自动跟随官方版本，
   有 WebUI，崩溃后自动重启。推荐用法里网关用的就是这个模块。
 
 ## 许可

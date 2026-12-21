@@ -7,6 +7,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Releases are d
 
 ## [Unreleased]
 
+### Added
+- SMS Gateway XIO v1.0.1 combines firewall and service supervision with WebUI X, reproducible builds and CI packages. See the [migration guide](android/magisk/README.md).
+- **Action required for migration only.** Install the ZIP in Magisk and reboot on a OnePlus 15T with matching legacy guards. Standalone users can keep their current setup.
+
+### Changed
+- Check for the module and legacy guards before `android` or `all` can overwrite boot scripts.
+
 ## [2026.12.15] - 2026-12-15
 
 ### Changed
