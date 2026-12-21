@@ -1,6 +1,6 @@
 id=sms_gateway_xio
 name=短信网关 XIO
-version=v1.0.1
-versionCode=10001
+version=v1.0.2
+versionCode=10002
 author=xioFelix
 description=一加 15T · SmsForwarder 服务守护与 Tailscale 访问控制。点「操作」查看状态、日志和修复工具。

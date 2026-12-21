@@ -1,4 +1,4 @@
-# SMS Gateway XIO · v1.0.1
+# SMS Gateway XIO · v1.0.2
 
 **English** | [简体中文](README.zh-CN.md)
 
@@ -16,7 +16,7 @@ This Magisk module manages the SMS firewall, foreground service and notification
 ## Install or update
 
 1. Run `python3 build.py` in this directory with Python 3.9 or newer. Alternatively, download the **sms-gateway-xio** artifact from a successful [CI run](https://github.com/xioFelix/sms-gateway/actions/workflows/ci.yml) and unpack the outer ZIP.
-2. Check the installer against SHA256SUMS.txt. In Magisk, select **Modules → Install from storage** and choose **SMS-Gateway-XIO-v1.0.1.zip**. Keep the installer zipped. The file ending in `-source.zip` is for development.
+2. Check the installer against SHA256SUMS.txt. In Magisk, select **Modules → Install from storage** and choose **SMS-Gateway-XIO-v1.0.2.zip**. Keep the installer zipped. The file ending in `-source.zip` is for development.
 3. Reboot during a maintenance window, unlock once, and allow a minute or two. Tap **Action** on the module card to open WebUI X. Check the local HTTP endpoint, both workers, firewall and tunnel. Confirm the next heartbeat separately on the iPhone. Incoming packet counts reset when rules are rebuilt and do not verify SMS delivery.
 4. For updates, install a newer ZIP with the same module ID over the existing one and reboot. Settings and logs are stored separately. There is no online updater. Avoid deploying the standalone scripts alongside the module.
 

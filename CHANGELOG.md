@@ -14,6 +14,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Releases are d
 ### Changed
 - Check for the module and legacy guards before `android` or `all` can overwrite boot scripts.
 
+### Fixed
+- SMS Gateway XIO v1.0.2 loads `sms-gateway-xio.css` and `sms-gateway-xio.js` to prevent WebUI X from reusing another module's styles or scripts. This addresses oversized icons, displaced navigation and blank content.
+
 ## [2026.12.15] - 2026-12-15
 
 ### Changed

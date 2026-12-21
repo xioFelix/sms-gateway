@@ -14,7 +14,7 @@ RUNTIME = (
     "META-INF/com/google/android/updater-script",
     "module.prop", "skip_mount", "customize.sh", "service.sh", "action.sh", "uninstall.sh",
     "scripts/common.sh", "scripts/ctl", "scripts/net.sh", "scripts/health.sh",
-    "scripts/repair.dex", "webroot/index.html", "webroot/app.js", "webroot/style.css",
+    "scripts/repair.dex", "webroot/index.html", "webroot/sms-gateway-xio.js", "webroot/sms-gateway-xio.css",
 )
 SOURCES = (
     "README.md", "README.zh-CN.md", "build.py", "java/ListenerRepair.java",

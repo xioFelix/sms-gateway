@@ -20,6 +20,12 @@ for path in (tmp / 'first').glob('*.zip'):
             continue
         assert b'id=sms_gateway_xio\n' in z.read('module.prop')
         assert {'action.sh', 'service.sh', 'customize.sh', 'uninstall.sh', 'webroot/index.html'} <= set(z.namelist())
+        # WebUI X can reuse assets across modules if their filenames collide.
+        assets = {'sms-gateway-xio.css', 'sms-gateway-xio.js'}
+        webroot = {n for n in z.namelist() if n.startswith('webroot/')}
+        assert webroot == {'webroot/' + n for n in assets | {'index.html'}}
+        html = z.read('webroot/index.html').decode()
+        assert 'href="sms-gateway-xio.css"' in html and 'src="sms-gateway-xio.js"' in html
         for line in z.read('files.sha256').decode().splitlines():
             digest, name = line.split('  ', 1)
             assert hashlib.sha256(z.read(name)).hexdigest() == digest
