@@ -4,6 +4,8 @@
 #   tools/check-secrets.sh --all    scan every tracked file (run by lint / CI)
 # For a genuine false positive, append the comment  secret-scan:ignore  to that line.
 set -uo pipefail
+# APK helpers and screenshots can contain invalid UTF-8. Scan every byte on macOS too.
+export LC_ALL=C
 cd "$(git rev-parse --show-toplevel)" || exit 1
 GIT="git -c core.quotepath=false"   # otherwise non-ASCII file names come back escaped and get skipped
 
